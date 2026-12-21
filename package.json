@@ -1,0 +1,38 @@
+{
+  "name": "devflow",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "workspaces": [
+    "packages/shared",
+    "apps/mcp-server",
+    "apps/worker",
+    "apps/web"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@devflow/shared && npm run build --workspace=@devflow/mcp-server --if-present && npm run build --workspace=@devflow/worker --if-present && npm run build --workspace=@devflow/web --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint \"packages/**/*.{ts,tsx}\" \"apps/**/*.{ts,tsx}\"",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "^0.7.31",
+    "@astryxdesign/theme-neutral": "^0.7.31",
+    "@stylexjs/stylex": "^0.19.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "@types/node": "^22.13.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1",
+    "vitest": "^3.0.9"
+  }
+}

@@ -1,0 +1,42 @@
+# syntax=docker/dockerfile:1
+# Uses node:20-slim (glibc) rather than alpine (musl) because optional
+# @huggingface/transformers / ONNX Runtime CPU bindings require glibc.
+
+FROM node:20-slim AS builder
+WORKDIR /app
+
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY packages/shared/package.json packages/shared/
+COPY apps/worker/package.json apps/worker/
+
+# Install root devDependencies (TypeScript) plus worker/shared deps for build stage.
+RUN npm ci --no-audit --no-fund
+
+COPY packages/shared packages/shared
+COPY apps/worker apps/worker
+
+RUN npm run build --workspace=@devflow/shared && npm run build --workspace=@devflow/worker
+
+FROM node:20-slim AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+
+COPY package.json package-lock.json ./
+COPY packages/shared/package.json packages/shared/
+COPY apps/worker/package.json apps/worker/
+
+RUN npm ci --omit=dev --workspace=@devflow/shared --workspace=@devflow/worker --include-workspace-root=false --no-audit --no-fund \
+  && npm cache clean --force
+
+COPY --from=builder /app/packages/shared/dist packages/shared/dist
+COPY --from=builder /app/apps/worker/dist apps/worker/dist
+
+RUN chown -R node:node /app
+USER node
+
+EXPOSE 3002
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || '3002') + '/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
+CMD ["node", "apps/worker/dist/index.js"]

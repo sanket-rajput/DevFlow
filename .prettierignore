@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+package-lock.json
+DEVFLOW_PROJECT.md
+AGENTS.md
+GEMINI.md
+.env
+.env.*
+!.env.example

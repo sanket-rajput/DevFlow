@@ -1,0 +1,135 @@
+{
+  "version": "1.0",
+  "description": "DevFlow RAG grounding, citation precision, and strict abstention evaluation dataset (18 cases).",
+  "min_score": 0.45,
+  "cases": [
+    {
+      "id": "grounded-01",
+      "category": "acceptance_criteria",
+      "question": "How should requests missing X-Hub-Signature header be rejected?",
+      "expected_status": "OK",
+      "expected_issue_key": "DEV-142",
+      "expected_section": "acceptance_criteria"
+    },
+    {
+      "id": "grounded-02",
+      "category": "acceptance_criteria",
+      "question": "Which comparison function verifies HMAC SHA256 digests for webhooks?",
+      "expected_status": "OK",
+      "expected_issue_key": "DEV-142",
+      "expected_section": "acceptance_criteria"
+    },
+    {
+      "id": "grounded-03",
+      "category": "deduplication",
+      "question": "How are duplicate Jira webhook deliveries deduplicated?",
+      "expected_status": "OK",
+      "expected_issue_key": "DEV-142",
+      "expected_section": "acceptance_criteria"
+    },
+    {
+      "id": "grounded-04",
+      "category": "summary_description",
+      "question": "Verify Jira Cloud webhook HMAC SHA256 signature before enqueueing sync events",
+      "expected_status": "OK",
+      "expected_issue_key": "DEV-142",
+      "expected_section": "summary_description"
+    },
+    {
+      "id": "grounded-05",
+      "category": "blockers",
+      "question": "Dual key webhook verification secret rotation 24 hour overlap window",
+      "expected_status": "OK",
+      "expected_issue_key": "DEV-143",
+      "expected_section": "summary_description"
+    },
+    {
+      "id": "grounded-06",
+      "category": "comment",
+      "question": "What prefix format does Jira Cloud send in X-Hub-Signature lowercase hex?",
+      "expected_status": "OK",
+      "expected_issue_key": "DEV-142",
+      "expected_section": "comment"
+    },
+    {
+      "id": "grounded-07",
+      "category": "epic_context",
+      "question": "Zero trust webhook ingestion pipeline epic security goals",
+      "expected_status": "OK",
+      "expected_issue_key": "DEV-142",
+      "expected_section": "epic_context"
+    },
+    {
+      "id": "grounded-08",
+      "category": "secret_rotation",
+      "question": "Provision webhook signing secret rotation endpoint admin JWT overlap",
+      "expected_status": "OK",
+      "expected_issue_key": "DEV-140",
+      "expected_section": "acceptance_criteria"
+    },
+    {
+      "id": "grounded-09",
+      "category": "security_constraint",
+      "question": "Never log raw webhook secret values during rotation endpoint calls",
+      "expected_status": "OK",
+      "expected_issue_key": "DEV-140",
+      "expected_section": "summary_description"
+    },
+    {
+      "id": "grounded-10",
+      "category": "acceptance_criteria",
+      "question": "Verify incoming webhook payload against both active and previous secret versions",
+      "expected_status": "OK",
+      "expected_issue_key": "DEV-143",
+      "expected_section": "acceptance_criteria"
+    },
+    {
+      "id": "abstain-01",
+      "category": "out_of_scope",
+      "question": "How do I configure Kubernetes cert-manager TLS issuers?",
+      "expected_status": "INSUFFICIENT_JIRA_CONTEXT"
+    },
+    {
+      "id": "abstain-02",
+      "category": "out_of_scope",
+      "question": "Write a React animation curve with Framer Motion spring physics",
+      "expected_status": "INSUFFICIENT_JIRA_CONTEXT"
+    },
+    {
+      "id": "abstain-03",
+      "category": "out_of_scope",
+      "question": "What is the AWS EC2 pricing discount for 3-year Reserved Instances?",
+      "expected_status": "INSUFFICIENT_JIRA_CONTEXT"
+    },
+    {
+      "id": "abstain-04",
+      "category": "out_of_scope",
+      "question": "Explain PostgreSQL vacuum freeze wraparound tuning parameters",
+      "expected_status": "INSUFFICIENT_JIRA_CONTEXT"
+    },
+    {
+      "id": "abstain-05",
+      "category": "out_of_scope",
+      "question": "How to train LoRA adapters on Llama 3 using PyTorch DDP?",
+      "expected_status": "INSUFFICIENT_JIRA_CONTEXT"
+    },
+    {
+      "id": "abstain-06",
+      "category": "out_of_scope",
+      "question": "What is our Q4 marketing budget for paid LinkedIn ads?",
+      "expected_status": "INSUFFICIENT_JIRA_CONTEXT"
+    },
+    {
+      "id": "abstain-07",
+      "category": "out_of_scope",
+      "question": "Troubleshoot iOS Xcode provisioning profile expiration errors",
+      "expected_status": "INSUFFICIENT_JIRA_CONTEXT"
+    },
+    {
+      "id": "abstain-08",
+      "category": "cross_team_acl",
+      "question": "Confidential ACH settlement reconciliation formula payout batches",
+      "expected_status": "INSUFFICIENT_JIRA_CONTEXT"
+    }
+  ]
+}

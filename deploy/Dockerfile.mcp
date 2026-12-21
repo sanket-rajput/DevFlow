@@ -1,0 +1,43 @@
+# syntax=docker/dockerfile:1
+# Lightweight Alpine image for MCP Streamable HTTP server (no native ONNX deps).
+
+FROM node:20-alpine AS builder
+WORKDIR /app
+
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY packages/shared/package.json packages/shared/
+COPY apps/mcp-server/package.json apps/mcp-server/
+
+# Install root devDependencies (TypeScript) plus mcp-server/shared deps for build stage.
+RUN npm ci --no-audit --no-fund
+
+COPY packages/shared packages/shared
+COPY apps/mcp-server apps/mcp-server
+
+RUN npm run build --workspace=@devflow/shared && npm run build --workspace=@devflow/mcp-server
+
+FROM node:20-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV MCP_TRANSPORT=http
+ENV MCP_PORT=3001
+
+COPY package.json package-lock.json ./
+COPY packages/shared/package.json packages/shared/
+COPY apps/mcp-server/package.json apps/mcp-server/
+
+RUN npm ci --omit=dev --workspace=@devflow/shared --workspace=@devflow/mcp-server --include-workspace-root=false --no-audit --no-fund \
+  && npm cache clean --force
+
+COPY --from=builder /app/packages/shared/dist packages/shared/dist
+COPY --from=builder /app/apps/mcp-server/dist apps/mcp-server/dist
+
+RUN chown -R node:node /app
+USER node
+
+EXPOSE 3001
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:' + (process.env.MCP_PORT || '3001') + '/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
+CMD ["node", "apps/mcp-server/dist/index.js"]

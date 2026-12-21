@@ -1,0 +1,146 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+services:
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.worker
+    container_name: devflow-worker
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      NODE_ENV: production
+      PORT: '3002'
+    expose:
+      - '3002'
+    mem_limit: 512m
+    logging: *default-logging
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - devflow-net
+
+  mcp-server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.mcp
+    container_name: devflow-mcp-server
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      NODE_ENV: production
+      MCP_TRANSPORT: http
+      MCP_PORT: '3001'
+      BYOK_STRICT_MODE: ${BYOK_STRICT_MODE:-true}
+    expose:
+      - '3001'
+    mem_limit: 256m
+    logging: *default-logging
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - devflow-net
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+    container_name: devflow-web
+    restart: unless-stopped
+    expose:
+      - '8080'
+    mem_limit: 64m
+    logging: *default-logging
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:8080/ >/dev/null 2>&1 || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - devflow-net
+
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: devflow-caddy
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      DEVFLOW_DOMAIN: ${DEVFLOW_DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      worker:
+        condition: service_healthy
+      mcp-server:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    mem_limit: 128m
+    logging: *default-logging
+    networks:
+      - devflow-net
+
+  # Optional self-hosted PostgreSQL 16 + pgvector (use when NOT using Supabase Free)
+  # Start with: docker compose -f deploy/docker-compose.yml --profile self-hosted-db up -d
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: devflow-postgres
+    profiles:
+      - self-hosted-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-devflow}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_in_env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../db/migrations:/migrations:ro
+    mem_limit: 512m
+    logging: *default-logging
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-devflow}']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - devflow-net
+
+volumes:
+  caddy_data:
+  caddy_config:
+  pgdata:
+
+networks:
+  devflow-net:
+    driver: bridge

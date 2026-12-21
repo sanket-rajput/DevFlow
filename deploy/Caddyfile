@@ -1,0 +1,42 @@
+{$DEVFLOW_DOMAIN:localhost} {
+  encode zstd gzip
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    -Server
+  }
+
+  # MCP Streamable HTTP transport (Bearer auth enforced in mcp-server)
+  handle /mcp* {
+    reverse_proxy mcp-server:3001 {
+      flush_interval -1
+    }
+  }
+
+  # Jira Cloud webhook ingestion (raw-body HMAC-SHA256 verified in worker)
+  handle /webhooks/jira* {
+    reverse_proxy worker:3002
+  }
+
+  # Admin backfill sync endpoint (Bearer token enforced in worker)
+  handle /sync/* {
+    reverse_proxy worker:3002
+  }
+
+  # Dashboard health probes (keeps web origin same-site with zero CORS)
+  handle_path /api/worker/* {
+    reverse_proxy worker:3002
+  }
+
+  handle_path /api/mcp/* {
+    reverse_proxy mcp-server:3001
+  }
+
+  # Static React/Astryx dashboard
+  handle {
+    reverse_proxy web:8080
+  }
+}
