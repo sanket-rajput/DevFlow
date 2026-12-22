@@ -45,25 +45,27 @@ export function Navbar() {
           </span>
         </div>
 
-        <nav className="nav-links" aria-label="Primary navigation">
-          <a href="#demo" className="nav-link">
-            Demo
-          </a>
-          <a href="#connect" className="nav-link">
-            Connect
-          </a>
-          <a href="#security" className="nav-link">
-            Security
-          </a>
-          <a href={GITHUB_URL} className="nav-link" target="_blank" rel="noopener noreferrer">
-            <span>GitHub</span>
-            <ArrowUpRightIcon />
-          </a>
-        </nav>
+        <div className="nav-right">
+          <nav className="nav-links" aria-label="Primary navigation">
+            <a href="#demo" className="nav-link">
+              Demo
+            </a>
+            <a href="#connect" className="nav-link">
+              Connect
+            </a>
+            <a href="#security" className="nav-link">
+              Security
+            </a>
+            <a href={GITHUB_URL} className="nav-link" target="_blank" rel="noopener noreferrer">
+              <span>GitHub</span>
+              <ArrowUpRightIcon />
+            </a>
+          </nav>
 
-        <a href="#connect" className="btn btn-primary btn-sm">
-          Connect MCP
-        </a>
+          <a href="#connect" className="btn btn-primary btn-sm">
+            Connect MCP
+          </a>
+        </div>
       </div>
     </header>
   );

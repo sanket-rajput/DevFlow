@@ -17,7 +17,7 @@ export function Footer() {
             target="_blank"
             rel="noopener noreferrer"
           >
-            /.well-known/oauth-protected-resource
+            /.well-known/oauth-protected-resource/mcp
           </a>
           <a
             href="/.well-known/oauth-authorization-server"

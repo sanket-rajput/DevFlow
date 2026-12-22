@@ -22,7 +22,7 @@ function getSnippet(client: ClientId, auth: AuthVariant): { title: string; code:
       };
     }
     return {
-      title: '.cursor/mcp.json (Legacy BYOK Headers)',
+      title: '.cursor/mcp.json (Legacy BYOK headers)',
       code: JSON.stringify(
         {
           mcpServers: {
@@ -55,7 +55,7 @@ function getSnippet(client: ClientId, auth: AuthVariant): { title: string; code:
       };
     }
     return {
-      title: '.vscode/mcp.json (Legacy BYOK Headers)',
+      title: '.vscode/mcp.json (Legacy BYOK headers)',
       code: JSON.stringify(
         {
           servers: {
@@ -77,7 +77,6 @@ function getSnippet(client: ClientId, auth: AuthVariant): { title: string; code:
     };
   }
 
-  // claude-code
   if (auth === 'oauth') {
     return {
       title: 'Terminal',
@@ -85,7 +84,7 @@ function getSnippet(client: ClientId, auth: AuthVariant): { title: string; code:
     };
   }
   return {
-    title: 'Terminal (Legacy BYOK Headers)',
+    title: 'Terminal (Legacy BYOK headers)',
     code: `claude mcp add --transport http devflow ${MCP_ENDPOINT} \\\n  --header "Authorization: Bearer <YOUR_MCP_BEARER_TOKEN>" \\\n  --header "X-Jira-Base-Url: https://<your-site>.atlassian.net" \\\n  --header "X-Jira-Email: <your-jira-email>" \\\n  --header "X-Jira-Api-Token: <your-jira-api-token>"`,
   };
 }
@@ -101,12 +100,14 @@ export function ConnectWidget() {
     <section id="connect" className="section">
       <div className="container">
         <div className="section-header">
-          <span className="section-kicker">Quick Setup</span>
-          <h2 className="section-title">Connect your AI tool via OAuth 2.1</h2>
-          <p className="section-desc">
-            Automatic RFC 9728 and RFC 8414 discovery with DCR and CIMD support. No manual OAuth
-            client ID or secret required for Claude or ChatGPT.
-          </p>
+          <span className="section-kicker">02 / Quick Setup</span>
+          <div className="section-heading-group">
+            <h2 className="section-title">Connect your AI tool via OAuth 2.1</h2>
+            <p className="section-desc">
+              Automatic RFC 9728 and RFC 8414 discovery with DCR and CIMD support. No manual client
+              ID or secret is required for Claude or ChatGPT.
+            </p>
+          </div>
         </div>
 
         <div className="connect-card">
@@ -131,49 +132,49 @@ export function ConnectWidget() {
                 <div className="connect-top-row">
                   <p className="connect-subtitle">
                     {client === 'claude'
-                      ? 'Open Settings → Connectors → Add custom connector in Claude.'
-                      : 'Open Settings → Connectors / Apps → Add MCP Server in ChatGPT.'}
+                      ? 'Open Settings, then Connectors, then add a custom connector in Claude.'
+                      : 'Open Settings, then Apps and Connectors, then add an MCP server in ChatGPT.'}
                   </p>
                   <CopyButton value={MCP_ENDPOINT} label="Copy Server URL" />
                 </div>
 
                 <ol className="step-list">
                   <li className="step-item">
-                    <span className="step-num">1</span>
+                    <span className="step-num">01</span>
                     <div>
                       <div className="step-title">Open Connectors</div>
                       <div className="step-desc">
                         {client === 'claude'
-                          ? 'Navigate to Settings → Connectors → Add custom connector.'
-                          : 'Navigate to Settings → Apps & Connectors → Create MCP connector.'}
+                          ? 'Go to Settings, open Connectors, and choose Add custom connector.'
+                          : 'Go to Settings, open Apps and Connectors, and create a new MCP connector.'}
                       </div>
                     </div>
                   </li>
                   <li className="step-item">
-                    <span className="step-num">2</span>
+                    <span className="step-num">02</span>
                     <div>
                       <div className="step-title">Paste the DevFlow MCP endpoint</div>
                       <div className="step-desc">
-                        Use <code className="mono">{MCP_ENDPOINT}</code> and keep Authentication set
-                        to <strong>OAuth</strong>.
+                        Enter <code className="mono">{MCP_ENDPOINT}</code> and keep Authentication
+                        set to <strong>OAuth</strong>.
                       </div>
                     </div>
                   </li>
                   <li className="step-item">
-                    <span className="step-num">3</span>
+                    <span className="step-num">03</span>
                     <div>
                       <div className="step-title">Approve Jira access once</div>
                       <div className="step-desc">
-                        Authenticate via Atlassian 3LO or paste a scoped Jira API token on the
-                        consent screen. Credentials stay encrypted with AES-256-GCM and never reach
-                        the model.
+                        Sign in with Atlassian 3LO or paste a scoped Jira API token on the consent
+                        screen. Credentials stay encrypted with AES-256-GCM and never reach the
+                        model.
                       </div>
                     </div>
                   </li>
                 </ol>
 
                 <p className="connect-note">
-                  First prompt to test:{' '}
+                  First prompt to run:{' '}
                   <code className="mono">Call connect_jira_check, then reveal_seed on KAN-5.</code>
                 </p>
               </>
@@ -181,8 +182,8 @@ export function ConnectWidget() {
               <>
                 <div className="connect-top-row">
                   <p className="connect-subtitle">
-                    Use OAuth 2.1 for browser sign in, or Legacy BYOK headers for headless CLI
-                    scripts.
+                    Use OAuth 2.1 for browser sign in, or switch to Legacy BYOK headers for headless
+                    CLI scripts.
                   </p>
                   <div className="segmented" role="tablist" aria-label="Authentication mode">
                     <button
@@ -192,7 +193,7 @@ export function ConnectWidget() {
                       className="seg-btn"
                       onClick={() => setAuth('oauth')}
                     >
-                      OAuth 2.1 (Recommended)
+                      OAuth 2.1
                     </button>
                     <button
                       type="button"

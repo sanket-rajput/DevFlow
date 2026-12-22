@@ -31,12 +31,14 @@ export function ReadinessSandbox() {
     <section id="demo" className="section">
       <div className="container">
         <div className="section-header">
-          <span className="section-kicker">Interactive Readiness Gate</span>
-          <h2 className="section-title">Inspect real Jira tickets before code is written</h2>
-          <p className="section-desc">
-            Zero login required. Switch between a ready ticket, a blocked dependency, and an
-            ambiguous spec to see what DevFlow returns to your coding agent.
-          </p>
+          <span className="section-kicker">01 / Readiness Gate</span>
+          <div className="section-heading-group">
+            <h2 className="section-title">Inspect Jira tickets before code is written</h2>
+            <p className="section-desc">
+              No sign in required. Switch between a ready ticket, a blocked dependency, and an
+              ambiguous spec to see the contract DevFlow returns to your agent.
+            </p>
+          </div>
         </div>
 
         <div className="sandbox-frame">
@@ -107,7 +109,7 @@ export function ReadinessSandbox() {
 
               <div className="untrusted-box">
                 <span className="untrusted-tag">
-                  &lt;untrusted_jira_text&gt; · sanitized before reaching LLM
+                  &lt;untrusted_jira_text&gt; sanitized before reaching LLM
                 </span>
                 <p className="untrusted-text">{ticket.rawText}</p>
               </div>
@@ -119,7 +121,7 @@ export function ReadinessSandbox() {
               <div className="pane-label">
                 <span>
                   {view === 'contract'
-                    ? 'reveal_seed · MCP Contract JSON'
+                    ? 'reveal_seed · MCP Contract'
                     : 'verify_ticket_readiness · Gate Output'}
                 </span>
                 <span>JSON output</span>

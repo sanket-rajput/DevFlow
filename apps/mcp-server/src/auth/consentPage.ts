@@ -17,17 +17,18 @@ export interface ConsentPageParams {
   defaultJiraBaseUrl?: string;
 }
 
-/**
- * Renders a minimal dark-mode DevFlow Connect & Consent screen cohesive with the
- * public homepage design system (#050505 canvas / #0a0a0a surface / #111111 elevated).
- * All dynamic values are strictly HTML-escaped to prevent XSS.
- */
 const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'jira:read': 'Read sanitized contracts, blockers, and RAG citations',
   'memory:write': 'Record verified decisions and gotchas from coding sessions',
   offline_access: 'Issue rotating refresh tokens for persistent connectors',
 };
 
+/**
+ * Renders the DevFlow OAuth 2.1 consent screen with exact parity to the public
+ * homepage design system (Instrument Sans, IBM Plex Mono, #050505/#0a0a0a/#111111,
+ * architectural radii, 3-primitive gate mark, zero prose dashes).
+ * All dynamic values are strictly HTML-escaped to prevent XSS.
+ */
 export function renderConsentPage(params: ConsentPageParams): string {
   const scopeItems = params.scopes
     .map((scope) => {
@@ -52,23 +53,25 @@ export function renderConsentPage(params: ConsentPageParams): string {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Connect Jira | DevFlow MCP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
       color-scheme: dark;
       --bg-canvas: #050505;
       --bg-surface: #0a0a0a;
       --bg-elevated: #111111;
-      --border-subtle: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.16);
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.18);
       --text-primary: #fafafa;
       --text-secondary: #a1a1aa;
       --text-muted: #71717a;
       --color-accent: #38bdf8;
-      --color-accent-dim: rgba(56, 189, 248, 0.12);
+      --color-accent-dim: rgba(56, 189, 248, 0.1);
       --color-ready: #10b981;
-      --color-blocked: #f43f5e;
-      --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     }
     *, *::before, *::after { box-sizing: border-box; }
@@ -79,7 +82,7 @@ export function renderConsentPage(params: ConsentPageParams): string {
       color: var(--text-primary);
       font-family: var(--font-sans);
       font-size: 14px;
-      line-height: 1.5;
+      line-height: 1.55;
       -webkit-font-smoothing: antialiased;
       display: flex;
       flex-direction: column;
@@ -105,44 +108,45 @@ export function renderConsentPage(params: ConsentPageParams): string {
       color: var(--text-primary);
       text-decoration: none;
       font-weight: 600;
-      font-size: 14px;
-      letter-spacing: -0.02em;
+      font-size: 15px;
+      letter-spacing: -0.03em;
     }
     .spec-badge {
       font-family: var(--font-mono);
-      font-size: 10px;
+      font-size: 10.5px;
       color: var(--color-accent);
       background: var(--color-accent-dim);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      border-radius: 9999px;
-      padding: 3px 9px;
-      letter-spacing: 0.02em;
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      border-radius: 4px;
+      padding: 2px 8px;
+      letter-spacing: 0.03em;
+      font-variant-numeric: tabular-nums;
     }
     .card {
       width: 100%;
       background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
-      border-radius: 14px;
+      border-radius: 8px;
       padding: 28px;
     }
     h1 {
       margin: 0 0 6px;
-      font-size: 20px;
-      font-weight: 600;
+      font-size: 22px;
+      font-weight: 500;
       letter-spacing: -0.03em;
       color: var(--text-primary);
     }
     .sub {
       margin: 0 0 20px;
-      font-size: 13px;
+      font-size: 13.5px;
       color: var(--text-secondary);
-      line-height: 1.5;
+      line-height: 1.55;
     }
-    .sub strong { color: var(--text-primary); font-weight: 600; }
+    .sub strong { color: var(--text-primary); font-weight: 500; }
     .meta {
       background: var(--bg-elevated);
       border: 1px solid var(--border-subtle);
-      border-radius: 10px;
+      border-radius: 6px;
       padding: 14px;
       margin-bottom: 18px;
     }
@@ -156,7 +160,8 @@ export function renderConsentPage(params: ConsentPageParams): string {
       border-bottom: 1px solid var(--border-subtle);
     }
     .redirect-label {
-      font-size: 11px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--text-muted);
@@ -167,16 +172,17 @@ export function renderConsentPage(params: ConsentPageParams): string {
       gap: 6px;
       font-family: var(--font-mono);
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       color: var(--color-ready);
       background: rgba(16, 185, 129, 0.1);
       border: 1px solid rgba(16, 185, 129, 0.28);
-      border-radius: 6px;
-      padding: 3px 8px;
+      border-radius: 4px;
+      padding: 2px 8px;
       word-break: break-all;
     }
     .scopes-label {
-      font-size: 11px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--text-muted);
@@ -188,7 +194,7 @@ export function renderConsentPage(params: ConsentPageParams): string {
       list-style: none;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 9px;
     }
     .scope-item {
       display: flex;
@@ -203,19 +209,19 @@ export function renderConsentPage(params: ConsentPageParams): string {
       color: var(--text-primary);
       background: var(--bg-canvas);
       border: 1px solid var(--border-strong);
-      border-radius: 9999px;
-      padding: 2px 9px;
+      border-radius: 4px;
+      padding: 2px 8px;
     }
     .scope-desc {
       font-size: 12px;
       color: var(--text-secondary);
-      padding-left: 2px;
+      padding-left: 1px;
     }
     .note {
-      font-size: 12px;
+      font-size: 12.5px;
       color: var(--text-secondary);
       margin-bottom: 16px;
-      line-height: 1.5;
+      line-height: 1.55;
     }
     .note code {
       font-family: var(--font-mono);
@@ -231,7 +237,7 @@ export function renderConsentPage(params: ConsentPageParams): string {
       background: rgba(244, 63, 94, 0.1);
       border: 1px solid rgba(244, 63, 94, 0.35);
       color: #fecdd3;
-      border-radius: 8px;
+      border-radius: 6px;
       padding: 10px 12px;
       font-size: 12px;
       margin-bottom: 16px;
@@ -242,16 +248,16 @@ export function renderConsentPage(params: ConsentPageParams): string {
       justify-content: center;
       align-items: center;
       padding: 10px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
+      border-radius: 6px;
+      font-size: 13.5px;
+      font-weight: 500;
       letter-spacing: -0.01em;
       text-decoration: none;
       cursor: pointer;
       border: 1px solid var(--text-primary);
       background: var(--text-primary);
       color: var(--bg-canvas);
-      transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+      transition: opacity 150ms var(--ease-out);
     }
     .btn-primary:hover, button:hover { opacity: 0.9; }
     .btn-primary:focus-visible, button:focus-visible, input:focus-visible, a:focus-visible {
@@ -285,13 +291,13 @@ export function renderConsentPage(params: ConsentPageParams): string {
     input {
       width: 100%;
       padding: 9px 11px;
-      border-radius: 8px;
+      border-radius: 6px;
       border: 1px solid var(--border-subtle);
       background: var(--bg-canvas);
       color: var(--text-primary);
-      font-size: 13px;
+      font-size: 12.5px;
       font-family: var(--font-mono);
-      transition: border-color 160ms var(--ease-out);
+      transition: border-color 150ms var(--ease-out);
     }
     input::placeholder { color: var(--text-muted); }
     input:hover { border-color: var(--border-strong); }
@@ -299,9 +305,14 @@ export function renderConsentPage(params: ConsentPageParams): string {
     button { margin-top: 18px; }
     .footer-note {
       margin: 16px 0 0;
-      font-size: 11px;
+      font-size: 11.5px;
       color: var(--text-muted);
-      line-height: 1.45;
+      line-height: 1.5;
+    }
+    .footer-note code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
     }
     .back-row {
       margin-top: 16px;
@@ -318,13 +329,14 @@ export function renderConsentPage(params: ConsentPageParams): string {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      transition: color 160ms var(--ease-out);
+      transition: color 150ms var(--ease-out);
     }
     .back-link:hover { color: var(--text-primary); }
     .trust-tag {
       font-family: var(--font-mono);
-      font-size: 10px;
+      font-size: 10.5px;
       color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; }
@@ -336,16 +348,13 @@ export function renderConsentPage(params: ConsentPageParams): string {
     <header class="top-bar">
       <a class="brand" href="https://devflow.project7.me">
         <svg width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <rect width="32" height="32" rx="8" fill="#0a0a0a" />
-          <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="7.25" stroke="rgba(255,255,255,0.16)" stroke-width="1.5" />
-          <circle cx="10.5" cy="11" r="2.75" fill="#38bdf8" />
-          <circle cx="21.5" cy="11" r="2.5" stroke="#fafafa" stroke-width="1.75" />
-          <circle cx="16" cy="21.5" r="2.75" fill="#fafafa" />
-          <path d="M13 12.1L19.1 11.4M11.8 13.4L14.7 19.1M20.2 13.3L17.3 19.1" stroke="rgba(255,255,255,0.42)" stroke-width="1.5" stroke-linecap="round" />
+          <rect x="4" y="5" width="4" height="22" fill="#fafafa" />
+          <path d="M12 7H17C22.523 7 27 11.029 27 16C27 20.971 22.523 25 17 25H12" stroke="#fafafa" stroke-width="3.5" stroke-linecap="square" />
+          <circle cx="16.25" cy="16" r="3" fill="#38bdf8" />
         </svg>
         <span>DevFlow</span>
       </a>
-      <span class="spec-badge">OAuth 2.1 &middot; PKCE S256</span>
+      <span class="spec-badge">OAuth 2.1 · PKCE S256</span>
     </header>
     <main class="card">
       <h1>Connect Jira to DevFlow</h1>
@@ -368,7 +377,7 @@ export function renderConsentPage(params: ConsentPageParams): string {
         <input id="jira_email" name="jira_email" type="email" required placeholder="you@company.com" />
         <label for="jira_api_token">Jira API Token</label>
         <input id="jira_api_token" name="jira_api_token" type="password" required autocomplete="off" placeholder="Paste scoped API token" />
-        <button type="submit">Verify &amp; Authorize</button>
+        <button type="submit">Verify and Authorize</button>
       </form>
       <p class="footer-note">Access tokens expire quickly and are bound strictly to <code>devflow.project7.me/mcp</code>. Your Jira credentials never appear in tokens, logs, or model context.</p>
     </main>
