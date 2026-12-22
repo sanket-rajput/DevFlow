@@ -134,7 +134,7 @@ export function OverviewPage({ snapshot }: OverviewPageProps) {
             {snapshot.recent_events.map((event) => (
               <Item
                 key={event.id}
-                label={`${event.issue_key} — ${event.event_type}`}
+                label={`${event.issue_key}: ${event.event_type}`}
                 description={`${event.detail} (${event.timestamp})`}
                 endContent={
                   <Token label={event.status} color={eventStatusColor(event.status)} size="sm" />

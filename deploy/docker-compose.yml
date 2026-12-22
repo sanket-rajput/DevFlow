@@ -17,9 +17,12 @@ services:
       NODE_ENV: production
       PORT: '3002'
       WEBHOOK_COALESCE_ENABLED: ${WEBHOOK_COALESCE_ENABLED:-true}
+      USE_DETERMINISTIC_EMBEDDER: ${USE_DETERMINISTIC_EMBEDDER:-true}
     expose:
       - '3002'
-    mem_limit: 512m
+    mem_limit: 768m
+    memswap_limit: 1280m
+    oom_score_adj: 500
     logging: *default-logging
     healthcheck:
       test:
@@ -62,6 +65,7 @@ services:
     expose:
       - '3001'
     mem_limit: 256m
+    oom_score_adj: -200
     logging: *default-logging
     healthcheck:
       test:
@@ -138,6 +142,7 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ../db/migrations:/migrations:ro
     mem_limit: 512m
+    oom_score_adj: -500
     logging: *default-logging
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-devflow}']

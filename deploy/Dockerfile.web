@@ -18,10 +18,11 @@ RUN npm run build --workspace=@devflow/shared && npm run build --workspace=@devf
 
 FROM caddy:2.8-alpine AS runner
 COPY --from=builder /app/apps/web/dist /srv/web
+COPY deploy/web.Caddyfile /etc/caddy/Caddyfile
 
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD wget -qO- http://127.0.0.1:8080/ >/dev/null 2>&1 || exit 1
 
-CMD ["caddy", "file-server", "--listen", ":8080", "--root", "/srv/web"]
+CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]

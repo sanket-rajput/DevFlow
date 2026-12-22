@@ -3,7 +3,7 @@ import { SANDBOX_TICKETS, type SandboxTicket } from '../data/sandboxFixtures.js'
 import { CopyButton } from './CopyButton.js';
 import { JsonHighlight } from './JsonHighlight.js';
 
-type OutputView = 'contract' | 'readiness';
+type OutputView = 'gate' | 'json';
 
 function pillClass(readiness: SandboxTicket['readiness']): string {
   switch (readiness) {
@@ -16,16 +16,53 @@ function pillClass(readiness: SandboxTicket['readiness']): string {
   }
 }
 
+function asStringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+function asBlockerKeys(value: unknown): { key: string; status: string }[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const out: { key: string; status: string }[] = [];
+  for (const item of value) {
+    if (item && typeof item === 'object') {
+      const record = item as { target_key?: unknown; target_status?: unknown };
+      if (typeof record.target_key === 'string') {
+        out.push({
+          key: record.target_key,
+          status: typeof record.target_status === 'string' ? record.target_status : 'Open',
+        });
+      }
+    }
+  }
+  return out;
+}
+
 export function ReadinessSandbox() {
   const [selectedKey, setSelectedKey] = useState<SandboxTicket['key']>('KAN-5');
-  const [view, setView] = useState<OutputView>('contract');
+  const [view, setView] = useState<OutputView>('gate');
 
   const firstTicket = SANDBOX_TICKETS[0];
   if (!firstTicket) {
     return null;
   }
   const ticket = SANDBOX_TICKETS.find((t) => t.key === selectedKey) ?? firstTicket;
-  const activeJson = view === 'contract' ? ticket.contractJson : ticket.readinessJson;
+
+  const acceptanceCriteria = asStringArray(ticket.contractJson['acceptance_criteria']);
+  const constraints = asStringArray(ticket.contractJson['constraints']);
+  const reasons = asStringArray(ticket.readinessJson['reasons']);
+  const checklist = asStringArray(ticket.readinessJson['clarification_checklist']);
+  const openBlockers = asBlockerKeys(ticket.readinessJson['open_blockers']);
+  const missingFields = asStringArray(ticket.contractJson['missing_fields']);
+  const gateAction =
+    typeof ticket.readinessJson['gate_action'] === 'string'
+      ? ticket.readinessJson['gate_action']
+      : 'ALLOW_CODING';
+
+  const copyPayload = view === 'json' ? ticket.contractJson : ticket.readinessJson;
 
   return (
     <section id="demo" className="section">
@@ -36,7 +73,7 @@ export function ReadinessSandbox() {
             <h2 className="section-title">Inspect Jira tickets before code is written</h2>
             <p className="section-desc">
               No sign in required. Switch between a ready ticket, a blocked dependency, and an
-              ambiguous spec to see the contract DevFlow returns to your agent.
+              ambiguous spec to see what DevFlow sends to your coding agent.
             </p>
           </div>
         </div>
@@ -69,23 +106,23 @@ export function ReadinessSandbox() {
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={view === 'contract'}
+                  aria-selected={view === 'gate'}
                   className="seg-btn"
-                  onClick={() => setView('contract')}
+                  onClick={() => setView('gate')}
                 >
-                  Contract
+                  Gate View
                 </button>
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={view === 'readiness'}
+                  aria-selected={view === 'json'}
                   className="seg-btn"
-                  onClick={() => setView('readiness')}
+                  onClick={() => setView('json')}
                 >
-                  Readiness Gate
+                  Raw JSON
                 </button>
               </div>
-              <CopyButton value={JSON.stringify(activeJson, null, 2)} label="Copy JSON" />
+              <CopyButton value={JSON.stringify(copyPayload, null, 2)} label="Copy JSON" />
             </div>
           </div>
 
@@ -117,16 +154,112 @@ export function ReadinessSandbox() {
               <span className="citation-chip">{ticket.citation}</span>
             </div>
 
-            <div className="sandbox-pane">
+            <div className="sandbox-pane" role="tabpanel">
               <div className="pane-label">
                 <span>
-                  {view === 'contract'
-                    ? 'reveal_seed · MCP Contract'
-                    : 'verify_ticket_readiness · Gate Output'}
+                  {view === 'gate'
+                    ? 'verify_ticket_readiness · Gate Card'
+                    : 'reveal_seed · Contract JSON'}
                 </span>
-                <span>JSON output</span>
+                <span>{view === 'gate' ? gateAction : 'JSON output'}</span>
               </div>
-              <JsonHighlight data={activeJson} />
+
+              {view === 'json' ? (
+                <JsonHighlight data={ticket.contractJson} />
+              ) : (
+                <div className="gate-card">
+                  <div className="gate-banner">
+                    <span className={`status-pill ${pillClass(ticket.readiness)}`}>
+                      {ticket.readiness}
+                    </span>
+                    <span className="gate-reason">{reasons[0] ?? 'Evaluated by DevFlow.'}</span>
+                  </div>
+
+                  {openBlockers.length > 0 ? (
+                    <div className="gate-section">
+                      <div className="gate-section-label">Open blockers</div>
+                      <ul className="gate-list">
+                        {openBlockers.map((blocker) => (
+                          <li key={blocker.key} className="gate-list-item">
+                            <span className="gate-marker blocked" aria-hidden="true">
+                              !
+                            </span>
+                            <span>
+                              <code className="mono">{blocker.key}</code> ({blocker.status})
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  {acceptanceCriteria.length > 0 ? (
+                    <div className="gate-section">
+                      <div className="gate-section-label">Acceptance criteria</div>
+                      <ul className="gate-list">
+                        {acceptanceCriteria.map((item) => (
+                          <li key={item} className="gate-list-item">
+                            <span className="gate-marker ready" aria-hidden="true">
+                              &#10003;
+                            </span>
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  {constraints.length > 0 ? (
+                    <div className="gate-section">
+                      <div className="gate-section-label">Constraints</div>
+                      <ul className="gate-list">
+                        {constraints.map((item) => (
+                          <li key={item} className="gate-list-item">
+                            <span className="gate-marker neutral" aria-hidden="true">
+                              &middot;
+                            </span>
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  {missingFields.length > 0 ? (
+                    <div className="gate-section">
+                      <div className="gate-section-label">Missing fields</div>
+                      <div className="gate-tag-row">
+                        {missingFields.map((field) => (
+                          <span key={field} className="status-pill ambiguous">
+                            {field}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {checklist.length > 0 ? (
+                    <div className="gate-section">
+                      <div className="gate-section-label">Required before coding</div>
+                      <ul className="gate-list">
+                        {checklist.map((item) => (
+                          <li key={item} className="gate-list-item">
+                            <span className="gate-marker ambiguous" aria-hidden="true">
+                              &rarr;
+                            </span>
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  <div className="gate-footer">
+                    <span className="citation-chip">{ticket.citation}</span>
+                    <span className="gate-action-label mono">{gateAction}</span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

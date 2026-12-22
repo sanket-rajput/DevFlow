@@ -1,6 +1,12 @@
 import { MCP_ENDPOINT } from '../data/sandboxFixtures.js';
 import { CopyButton } from './CopyButton.js';
 
+const PIPELINE_STEPS = [
+  { id: '01', label: 'Jira Key', detail: 'KAN-5 / DEV-142' },
+  { id: '02', label: 'Gate Check', detail: 'Blockers & AC' },
+  { id: '03', label: 'Agent Context', detail: 'Sanitized Contract' },
+] as const;
+
 export function Hero() {
   return (
     <section id="top" className="hero">
@@ -33,6 +39,25 @@ export function Hero() {
             <span className="endpoint-prefix">MCP</span>
             <span className="endpoint-url">{MCP_ENDPOINT}</span>
             <CopyButton value={MCP_ENDPOINT} label="Copy URL" />
+          </div>
+
+          <div className="pipeline-strip" aria-label="DevFlow context pipeline">
+            {PIPELINE_STEPS.map((step, idx) => (
+              <div key={step.id} className="pipeline-item">
+                <div className="pipeline-node">
+                  <span className="pipeline-step-id">{step.id}</span>
+                  <div>
+                    <div className="pipeline-label">{step.label}</div>
+                    <div className="pipeline-detail">{step.detail}</div>
+                  </div>
+                </div>
+                {idx < PIPELINE_STEPS.length - 1 ? (
+                  <span className="pipeline-arrow" aria-hidden="true">
+                    &rarr;
+                  </span>
+                ) : null}
+              </div>
+            ))}
           </div>
         </div>
       </div>

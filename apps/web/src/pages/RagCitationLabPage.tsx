@@ -106,7 +106,7 @@ export function RagCitationLabPage() {
         <Stack gap={4}>
           <Banner
             status="success"
-            title={`Grounded OK — ${response.chunks.length} chunk(s) matched`}
+            title={`Grounded OK: ${response.chunks.length} chunk(s) matched`}
             description="All returned chunks exceeded the minimum similarity threshold within caller ACL scope."
           />
 

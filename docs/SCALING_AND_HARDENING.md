@@ -42,3 +42,30 @@ When traffic outgrows a single EC2 node, no tool or route logic needs rewriting:
 3. **Stateless replicas:** Scale `mcp-server` horizontally behind an ALB / Caddy upstream pool (already stateless with `sessionIdGenerator: undefined`).
 4. **Edge WAF / rate limiting:** For DDoS protection, place Cloudflare or AWS WAF in front of Caddy (or build Caddy with `caddy-ratelimit`).
 5. **Embeddings:** Keep `Embedder` behind its interface so `TransformersEmbedder` can move to a dedicated CPU/GPU inference service.
+
+## 5. `TransformersEmbedder` (`Xenova/all-MiniLM-L6-v2`) Rollout & Rollback on EC2
+
+**Measured EC2 headroom (`t3.small`, 2026-12-23):**
+
+- Total RAM: `1.9 GiB` (`1.2 GiB` available, `653 MiB` used across OS + containers)
+- Swap: `2.0 GiB` total (`46 MiB` used, `2.0 GiB` free)
+- Disk: `28G` total (`21G` free, `27%` used)
+- Current container footprint: `~102 MiB` total (`postgres` `31 MiB`, `mcp-server` `30 MiB`, `worker` `19 MiB`, `caddy` `12 MiB`, `web` `11 MiB`)
+
+**OOM protection in `deploy/docker-compose.yml`:**
+
+- `worker`: `mem_limit: 768m`, `memswap_limit: 1280m`, `oom_score_adj: 500` (absorbs ONNX peak memory and is killed first under extreme pressure)
+- `mcp-server`: `oom_score_adj: -200` (protected ahead of `worker`)
+- `postgres`: `oom_score_adj: -500` (highest protection against OOM kills)
+
+**Vector-space parity requirement before enabling `USE_DETERMINISTIC_EMBEDDER=false`:**
+
+- `apps/mcp-server/src/index.ts` currently queries with `LocalHashQueryEmbedder` (`deterministic-hash-384`).
+- Switching `worker` alone to `Xenova/all-MiniLM-L6-v2` will mix incompatible vector spaces in `jira_chunks` and degrade `query_jira_rag` cosine scores.
+- Only flip `USE_DETERMINISTIC_EMBEDDER=false` after wiring `TransformersEmbedder` into `mcp-server` as well and running a full `POST /sync/backfill` re-embed.
+
+**Rollback command:**
+
+1. Set `USE_DETERMINISTIC_EMBEDDER=true` in `/opt/devflow/.env`.
+2. Run `docker compose --env-file /opt/devflow/.env -f deploy/docker-compose.yml --profile self-hosted-db up -d worker`.
+3. Re-run `POST /sync/backfill` if any semantic vectors were written during the trial.

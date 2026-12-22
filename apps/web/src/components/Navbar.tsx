@@ -56,6 +56,9 @@ export function Navbar() {
             <a href="#security" className="nav-link">
               Security
             </a>
+            <a href="/dashboard" className="nav-link">
+              Dashboard
+            </a>
             <a href={GITHUB_URL} className="nav-link" target="_blank" rel="noopener noreferrer">
               <span>GitHub</span>
               <ArrowUpRightIcon />
