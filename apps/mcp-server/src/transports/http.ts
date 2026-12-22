@@ -1,11 +1,17 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { createServer } from 'node:http';
+import { type IncomingMessage, createServer } from 'node:http';
 import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
-import { type AclScope, type DevFlowRepository, createLogger } from '@devflow/shared';
-import { resolveByokCredentials } from '../byok.js';
+import {
+  type AclScope,
+  type DevFlowRepository,
+  type OAuthStore,
+  createLogger,
+} from '@devflow/shared';
+import { type JiraCredentialVault, createOAuthRouter, verifyAccessToken } from '../auth/index.js';
+import { type ByokResolution, resolveByokCredentials } from '../byok.js';
 import type { McpServerConfig } from '../config.js';
 import { MCP_SERVER_NAME, MCP_SERVER_VERSION, createDevFlowMcpServer } from '../server.js';
-import type { QueryEmbedder } from '../tools/handlers.js';
+import { type QueryEmbedder, requiredScopeForTool } from '../tools/handlers.js';
 
 function safeEquals(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
@@ -16,31 +22,48 @@ function safeEquals(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB);
 }
 
-function resolveBearerScope(
-  authHeader: string | undefined,
+function resolveLegacyBearerScope(
+  bearer: string,
   config: McpServerConfig,
 ): { tokenId: string; scope: AclScope } | null {
-  const requiresAuth = Boolean(config.bearerToken || config.tokenScopes.size > 0);
-  if (!requiresAuth) {
-    return { tokenId: 'anonymous', scope: config.defaultScope };
-  }
-
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return null;
-  }
-  const provided = authHeader.slice(7).trim();
-
   for (const [token, scope] of config.tokenScopes.entries()) {
-    if (safeEquals(provided, token)) {
+    if (safeEquals(bearer, token)) {
       return { tokenId: token.slice(0, 8), scope };
     }
   }
-
-  if (config.bearerToken && safeEquals(provided, config.bearerToken)) {
+  if (config.bearerToken && safeEquals(bearer, config.bearerToken)) {
     return { tokenId: 'default-bearer', scope: config.defaultScope };
   }
-
   return null;
+}
+
+function readJsonBody(req: IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    req.on('data', (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > 1024 * 1024) {
+        reject(new Error('Request body too large.'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      const text = Buffer.concat(chunks).toString('utf8').trim();
+      if (!text) {
+        resolve(undefined);
+        return;
+      }
+      try {
+        resolve(JSON.parse(text));
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on('error', reject);
+  });
 }
 
 class SlidingWindowRateLimiter {
@@ -67,14 +90,28 @@ class SlidingWindowRateLimiter {
   }
 }
 
-export function createMcpHttpServer(params: {
+export interface CreateMcpHttpServerParams {
   config: McpServerConfig;
   repo: DevFlowRepository;
   embedder: QueryEmbedder;
-}) {
-  const { config, repo, embedder } = params;
+  oauthStore?: OAuthStore;
+  vault?: JiraCredentialVault;
+  fetchFn?: typeof fetch;
+}
+
+export function createMcpHttpServer(params: CreateMcpHttpServerParams) {
+  const { config, repo, embedder, oauthStore, vault, fetchFn } = params;
   const rateLimiter = new SlidingWindowRateLimiter(config.rateLimitPerMin);
   const logger = createLogger({ service: MCP_SERVER_NAME, level: config.logLevel });
+
+  const issuer = config.publicBaseUrl.replace(/\/+$/, '');
+  const canonicalResource = `${issuer}/mcp`;
+  const resourceMetadataUrl = `${issuer}/.well-known/oauth-protected-resource/mcp`;
+
+  const oauthRouter =
+    config.oauthEnabled && oauthStore && vault
+      ? createOAuthRouter({ config, store: oauthStore, vault, fetchFn })
+      : null;
 
   return createServer(async (req, res) => {
     const startedAt = Date.now();
@@ -85,12 +122,46 @@ export function createMcpHttpServer(params: {
     const method = req.method ?? 'GET';
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
 
+    if (oauthRouter) {
+      try {
+        const handled = await oauthRouter.handle(req, res, url);
+        if (handled) {
+          logger.info('oauth_request', {
+            request_id: requestId,
+            transport: 'http',
+            method,
+            path: url.pathname,
+            status: res.statusCode,
+            latency_ms: Date.now() - startedAt,
+          });
+          return;
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'OAuth error';
+        const body = JSON.stringify({ error: 'server_error', error_description: message });
+        res.writeHead(500, {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(body),
+          'X-Request-Id': requestId,
+        });
+        res.end(body);
+        logger.error('oauth_request_error', {
+          request_id: requestId,
+          path: url.pathname,
+          status: 500,
+          error: message,
+        });
+        return;
+      }
+    }
+
     if (method === 'GET' && (url.pathname === '/health' || url.pathname === '/mcp/health')) {
       const body = JSON.stringify({
         status: 'ok',
         service: MCP_SERVER_NAME,
         version: MCP_SERVER_VERSION,
         transport: 'http',
+        oauth_enabled: Boolean(oauthRouter),
         byok_strict_mode: config.byokStrictMode,
         db_mode: config.useInMemoryDb ? 'in_memory' : 'postgres',
       });
@@ -118,67 +189,145 @@ export function createMcpHttpServer(params: {
         'X-Request-Id': requestId,
       });
       res.end(body);
-      logger.info('http_request', {
-        request_id: requestId,
-        transport: 'http',
-        path: url.pathname,
-        status: 404,
-        latency_ms: Date.now() - startedAt,
-      });
       return;
     }
 
     const authHeader =
       typeof req.headers['authorization'] === 'string' ? req.headers['authorization'] : undefined;
-    const caller = resolveBearerScope(authHeader, config);
-    if (!caller) {
-      const body = JSON.stringify({
-        error: 'Unauthorized: invalid or missing Bearer token.',
-        guidance:
-          'Provide Authorization: Bearer <token> and BYOK Jira headers (X-Jira-Base-Url, X-Jira-Email, X-Jira-Api-Token).',
+    const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+
+    const challengeHeader = oauthRouter
+      ? `Bearer resource_metadata="${resourceMetadataUrl}", scope="jira:read memory:write"`
+      : 'Bearer';
+
+    // Dual-mode auth:
+    // 1) Try OAuth 2.1 JWT first (ChatGPT / Claude remote connector mode)
+    // 2) Fall back to legacy MCP_BEARER_TOKEN + X-Jira-* BYOK headers (Cursor / VS Code / CLI)
+    let authMode: 'oauth' | 'legacy' | null = null;
+    let tokenId = 'anonymous';
+    let effectiveScope: AclScope = config.defaultScope;
+    let grantedScopes: Set<string> | undefined;
+    let byok: ByokResolution | undefined;
+    let tenantKey: string | null = null;
+
+    if (bearer && oauthRouter && vault) {
+      const jwtCheck = verifyAccessToken({
+        token: bearer,
+        secret: config.oauthJwtSecret,
+        expectedIssuer: issuer,
+        expectedAudience: canonicalResource,
       });
-      res.writeHead(401, {
-        'Content-Type': 'application/json',
-        'WWW-Authenticate': 'Bearer',
-        'Content-Length': Buffer.byteLength(body),
-        'X-Request-Id': requestId,
-      });
-      res.end(body);
-      logger.warn('mcp_auth_denied', {
-        request_id: requestId,
-        transport: 'http',
-        path: url.pathname,
-        status: 401,
-        latency_ms: Date.now() - startedAt,
-      });
-      return;
+      if (jwtCheck.ok) {
+        const storedCreds = await vault.loadCredentials(jwtCheck.claims.tenant_key);
+        if (!storedCreds) {
+          const body = JSON.stringify({
+            error: 'invalid_token',
+            error_description: 'Jira connection not found for this token. Please reconnect.',
+          });
+          res.writeHead(401, {
+            'Content-Type': 'application/json',
+            'WWW-Authenticate': challengeHeader,
+            'Content-Length': Buffer.byteLength(body),
+            'X-Request-Id': requestId,
+          });
+          res.end(body);
+          return;
+        }
+
+        authMode = 'oauth';
+        tenantKey = jwtCheck.claims.tenant_key;
+        tokenId = `${jwtCheck.claims.client_id}:${tenantKey}`;
+        grantedScopes = new Set(jwtCheck.claims.scope.split(/\s+/).filter(Boolean));
+        effectiveScope = {
+          allowed_projects:
+            storedCreds.allowedProjects.length > 0
+              ? storedCreds.allowedProjects
+              : [...config.defaultScope.allowed_projects],
+          allowed_groups: [...config.defaultScope.allowed_groups],
+        };
+        byok = {
+          ok: true,
+          credentials: {
+            baseUrl: storedCreds.jiraBaseUrl,
+            email: storedCreds.email ?? 'oauth-3lo',
+            apiToken: storedCreds.apiToken ?? storedCreds.accessToken ?? '',
+            source: 'env',
+          },
+          tenantKey,
+        };
+      }
     }
 
-    const byok = resolveByokCredentials({ headers: req.headers, config });
-    if (config.byokStrictMode && !byok.ok) {
-      const body = JSON.stringify({
-        error: 'BYOK_CREDENTIALS_REQUIRED',
-        missing: byok.missing,
-        guidance: byok.guidance,
-      });
-      res.writeHead(401, {
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(body),
-        'X-Request-Id': requestId,
-      });
-      res.end(body);
-      logger.warn('mcp_byok_missing', {
-        request_id: requestId,
-        transport: 'http',
-        path: url.pathname,
-        status: 401,
-        missing: byok.missing,
-        latency_ms: Date.now() - startedAt,
-      });
-      return;
+    if (!authMode) {
+      const requiresLegacyAuth = Boolean(
+        oauthRouter || config.bearerToken || config.tokenScopes.size > 0,
+      );
+      if (requiresLegacyAuth) {
+        const legacyCaller = bearer ? resolveLegacyBearerScope(bearer, config) : null;
+        if (!legacyCaller) {
+          const body = JSON.stringify({
+            error: 'unauthorized',
+            error_description: oauthRouter
+              ? 'Authenticate via OAuth 2.1 connector flow or provide a valid MCP_BEARER_TOKEN.'
+              : 'Unauthorized: invalid or missing Bearer token.',
+          });
+          res.writeHead(401, {
+            'Content-Type': 'application/json',
+            'WWW-Authenticate': challengeHeader,
+            'Content-Length': Buffer.byteLength(body),
+            'X-Request-Id': requestId,
+          });
+          res.end(body);
+          logger.warn('mcp_auth_denied', {
+            request_id: requestId,
+            transport: 'http',
+            path: url.pathname,
+            status: 401,
+            latency_ms: Date.now() - startedAt,
+          });
+          return;
+        }
+        tokenId = legacyCaller.tokenId;
+        effectiveScope = legacyCaller.scope;
+      }
+
+      authMode = 'legacy';
+      byok = resolveByokCredentials({ headers: req.headers, config });
+      if (config.byokStrictMode && !byok.ok) {
+        const body = JSON.stringify({
+          error: 'BYOK_CREDENTIALS_REQUIRED',
+          missing: byok.missing,
+          guidance: byok.guidance,
+        });
+        res.writeHead(401, {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(body),
+          'X-Request-Id': requestId,
+        });
+        res.end(body);
+        logger.warn('mcp_byok_missing', {
+          request_id: requestId,
+          transport: 'http',
+          path: url.pathname,
+          status: 401,
+          missing: byok.missing,
+          latency_ms: Date.now() - startedAt,
+        });
+        return;
+      }
+
+      if (byok.ok) {
+        tenantKey = byok.tenantKey;
+        if (config.byokStrictMode) {
+          effectiveScope = {
+            allowed_projects: [...effectiveScope.allowed_projects],
+            allowed_groups: [...new Set([...effectiveScope.allowed_groups, byok.tenantKey])],
+          };
+        }
+      }
     }
 
-    const rateKey = byok.ok ? `${caller.tokenId}:${byok.tenantKey}` : caller.tokenId;
+    const rateKey = tenantKey ? `${tokenId}:${tenantKey}` : tokenId;
     const rate = rateLimiter.allow(rateKey);
     if (!rate.allowed) {
       const body = JSON.stringify({ error: 'Rate limit exceeded.' });
@@ -189,23 +338,58 @@ export function createMcpHttpServer(params: {
         'X-Request-Id': requestId,
       });
       res.end(body);
-      logger.warn('mcp_rate_limited', {
-        request_id: requestId,
-        transport: 'http',
-        path: url.pathname,
-        status: 429,
-        latency_ms: Date.now() - startedAt,
-      });
       return;
     }
 
-    const effectiveScope: AclScope =
-      byok.ok && config.byokStrictMode
-        ? {
-            allowed_projects: [...caller.scope.allowed_projects],
-            allowed_groups: [...new Set([...caller.scope.allowed_groups, byok.tenantKey])],
-          }
-        : caller.scope;
+    // Parse JSON-RPC body on POST so OAuth scope step-up returns HTTP 403 insufficient_scope
+    let parsedBody: unknown;
+    if (method === 'POST') {
+      try {
+        parsedBody = await readJsonBody(req);
+      } catch {
+        const body = JSON.stringify({ error: 'Invalid JSON request body.' });
+        res.writeHead(400, {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(body),
+          'X-Request-Id': requestId,
+        });
+        res.end(body);
+        return;
+      }
+
+      if (
+        authMode === 'oauth' &&
+        grantedScopes &&
+        parsedBody &&
+        typeof parsedBody === 'object' &&
+        (parsedBody as { method?: unknown }).method === 'tools/call'
+      ) {
+        const toolName = (parsedBody as { params?: { name?: unknown } }).params?.name;
+        const needed = typeof toolName === 'string' ? requiredScopeForTool(toolName) : null;
+        if (needed && !grantedScopes.has(needed)) {
+          const body = JSON.stringify({
+            error: 'insufficient_scope',
+            error_description: `Tool "${String(toolName)}" requires scope "${needed}".`,
+            required_scope: needed,
+          });
+          res.writeHead(403, {
+            'Content-Type': 'application/json',
+            'WWW-Authenticate': `Bearer error="insufficient_scope", scope="${needed}", resource_metadata="${resourceMetadataUrl}"`,
+            'Content-Length': Buffer.byteLength(body),
+            'X-Request-Id': requestId,
+          });
+          res.end(body);
+          logger.warn('mcp_insufficient_scope', {
+            request_id: requestId,
+            transport: 'http',
+            tool: String(toolName),
+            required_scope: needed,
+            status: 403,
+          });
+          return;
+        }
+      }
+    }
 
     const server = createDevFlowMcpServer({
       repo,
@@ -215,18 +399,20 @@ export function createMcpHttpServer(params: {
       defaultTopK: config.ragTopK,
       maxContextChars: config.maxContextChars,
       byok,
+      grantedScopes,
     });
     const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     await server.connect(transport);
-    await transport.handleRequest(req, res);
+    await transport.handleRequest(req, res, parsedBody);
 
     logger.info('mcp_request_handled', {
       request_id: requestId,
       transport: 'http',
+      auth_mode: authMode,
       path: url.pathname,
       status: res.statusCode,
       latency_ms: Date.now() - startedAt,
-      tenant_key: byok.ok ? byok.tenantKey : null,
+      tenant_key: tenantKey,
       projects_count: effectiveScope.allowed_projects.length,
     });
   });

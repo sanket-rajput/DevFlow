@@ -9,10 +9,24 @@
     -Server
   }
 
-  # MCP Streamable HTTP transport (Bearer auth enforced in mcp-server)
+  # OAuth 2.1 discovery metadata (RFC 9728 / RFC 8414) & authorization endpoints
+  handle /.well-known/* {
+    reverse_proxy mcp-server:3001 {
+      header_up X-Forwarded-Proto https
+    }
+  }
+
+  handle /oauth/* {
+    reverse_proxy mcp-server:3001 {
+      header_up X-Forwarded-Proto https
+    }
+  }
+
+  # MCP Streamable HTTP transport (OAuth JWT + legacy Bearer/BYOK auth in mcp-server)
   handle /mcp* {
     reverse_proxy mcp-server:3001 {
       flush_interval -1
+      header_up X-Forwarded-Proto https
     }
   }
 

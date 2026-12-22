@@ -7,8 +7,10 @@ import {
   InMemoryRepository,
   SAMPLE_MEMORY_EDGES,
   SAMPLE_MEMORY_NODES,
+  createOAuthStore,
   createRepository,
 } from '@devflow/shared';
+import { JiraCredentialVault, parseEncryptionKey } from './auth/index.js';
 import { loadMcpConfig } from './config.js';
 import { LocalHashQueryEmbedder } from './tools/handlers.js';
 import { createMcpHttpServer } from './transports/http.js';
@@ -95,13 +97,35 @@ async function startIfMain(): Promise<void> {
     return;
   }
 
-  const httpServer = createMcpHttpServer({ config, repo, embedder });
+  const oauthStore = config.oauthEnabled
+    ? createOAuthStore({
+        databaseUrl: config.databaseUrl,
+        useInMemory: config.useInMemoryDb,
+      })
+    : undefined;
+
+  const vault =
+    config.oauthEnabled && oauthStore && config.credentialEncryptionKey
+      ? new JiraCredentialVault(
+          oauthStore,
+          parseEncryptionKey(config.credentialEncryptionKey),
+          config.atlassianClientId && config.atlassianClientSecret
+            ? {
+                clientId: config.atlassianClientId,
+                clientSecret: config.atlassianClientSecret,
+              }
+            : undefined,
+        )
+      : undefined;
+
+  const httpServer = createMcpHttpServer({ config, repo, embedder, oauthStore, vault });
   httpServer.listen(config.port, () => {
     process.stdout.write(
       JSON.stringify({
         level: 'info',
         msg: `devflow-mcp-server (http) listening on :${config.port}/mcp`,
         db_mode: config.useInMemoryDb ? 'in_memory' : 'postgres',
+        oauth_enabled: Boolean(oauthStore && vault),
       }) + '\n',
     );
   });

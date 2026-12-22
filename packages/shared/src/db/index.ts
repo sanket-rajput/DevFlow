@@ -15,5 +15,6 @@ export function createRepository(options: CreateRepositoryOptions = {}): DevFlow
 }
 
 export * from './types.js';
+export * from './oauthStore.js';
 export { InMemoryRepository } from './inMemoryRepository.js';
 export { PostgresRepository } from './postgresRepository.js';

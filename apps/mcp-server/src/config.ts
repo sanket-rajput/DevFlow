@@ -28,6 +28,16 @@ const RawMcpEnvSchema = z.object({
   MCP_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).max(10000).default(60),
   MCP_MAX_CONTEXT_CHARS: z.coerce.number().int().min(500).max(50000).default(8000),
   BYOK_STRICT_MODE: BooleanStringSchema.default(false),
+  OAUTH_ENABLED: BooleanStringSchema.default(false),
+  PUBLIC_BASE_URL: z.string().url().default('https://devflow.project7.me'),
+  OAUTH_JWT_SECRET: z.string().min(16).optional(),
+  CREDENTIAL_ENCRYPTION_KEY: z.string().min(32).optional(),
+  OAUTH_ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().min(60).max(86400).default(3600),
+  OAUTH_REFRESH_TOKEN_TTL_SEC: z.coerce.number().int().min(300).max(7776000).default(2592000),
+  OAUTH_CODE_TTL_SEC: z.coerce.number().int().min(30).max(600).default(300),
+  OAUTH_REGISTER_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).max(600).default(20),
+  ATLASSIAN_CLIENT_ID: z.string().min(1).optional(),
+  ATLASSIAN_CLIENT_SECRET: z.string().min(1).optional(),
   DATABASE_URL: z.string().min(1).optional(),
   USE_IN_MEMORY_DB: BooleanStringSchema.default(true),
   JIRA_BASE_URL: z.string().url().optional(),
@@ -53,6 +63,16 @@ export interface McpServerConfig {
   rateLimitPerMin: number;
   maxContextChars: number;
   byokStrictMode: boolean;
+  oauthEnabled: boolean;
+  publicBaseUrl: string;
+  oauthJwtSecret: string;
+  credentialEncryptionKey: string | undefined;
+  oauthAccessTokenTtlSec: number;
+  oauthRefreshTokenTtlSec: number;
+  oauthCodeTtlSec: number;
+  oauthRegisterRateLimitPerMin: number;
+  atlassianClientId: string | undefined;
+  atlassianClientSecret: string | undefined;
   databaseUrl: string | undefined;
   useInMemoryDb: boolean;
   jiraBaseUrl: string | undefined;
@@ -74,6 +94,11 @@ const COMMENT_SAFE_KEYS = new Set([
   'MCP_RATE_LIMIT_PER_MIN',
   'MCP_MAX_CONTEXT_CHARS',
   'BYOK_STRICT_MODE',
+  'OAUTH_ENABLED',
+  'OAUTH_ACCESS_TOKEN_TTL_SEC',
+  'OAUTH_REFRESH_TOKEN_TTL_SEC',
+  'OAUTH_CODE_TTL_SEC',
+  'OAUTH_REGISTER_RATE_LIMIT_PER_MIN',
   'USE_IN_MEMORY_DB',
   'ALLOWED_PROJECTS',
   'ALLOWED_GROUPS',
@@ -107,6 +132,17 @@ export function loadMcpConfig(env: NodeJS.ProcessEnv = process.env): McpServerCo
     throw new Error('DATABASE_URL is required when USE_IN_MEMORY_DB is false.');
   }
 
+  if (parsed.OAUTH_ENABLED && parsed.NODE_ENV === 'production') {
+    if (!parsed.OAUTH_JWT_SECRET) {
+      throw new Error('OAUTH_JWT_SECRET is required in production when OAUTH_ENABLED=true.');
+    }
+    if (!parsed.CREDENTIAL_ENCRYPTION_KEY) {
+      throw new Error(
+        'CREDENTIAL_ENCRYPTION_KEY is required in production when OAUTH_ENABLED=true.',
+      );
+    }
+  }
+
   const tokenScopes = new Map<string, AclScope>();
   if (parsed.MCP_AUTH_SCOPES_JSON) {
     const rawMap: unknown = JSON.parse(parsed.MCP_AUTH_SCOPES_JSON);
@@ -126,6 +162,16 @@ export function loadMcpConfig(env: NodeJS.ProcessEnv = process.env): McpServerCo
     rateLimitPerMin: parsed.MCP_RATE_LIMIT_PER_MIN,
     maxContextChars: parsed.MCP_MAX_CONTEXT_CHARS,
     byokStrictMode: parsed.BYOK_STRICT_MODE,
+    oauthEnabled: parsed.OAUTH_ENABLED,
+    publicBaseUrl: parsed.PUBLIC_BASE_URL.replace(/\/+$/, ''),
+    oauthJwtSecret: parsed.OAUTH_JWT_SECRET ?? 'dev-only-insecure-jwt-secret-change-in-prod',
+    credentialEncryptionKey: parsed.CREDENTIAL_ENCRYPTION_KEY,
+    oauthAccessTokenTtlSec: parsed.OAUTH_ACCESS_TOKEN_TTL_SEC,
+    oauthRefreshTokenTtlSec: parsed.OAUTH_REFRESH_TOKEN_TTL_SEC,
+    oauthCodeTtlSec: parsed.OAUTH_CODE_TTL_SEC,
+    oauthRegisterRateLimitPerMin: parsed.OAUTH_REGISTER_RATE_LIMIT_PER_MIN,
+    atlassianClientId: parsed.ATLASSIAN_CLIENT_ID,
+    atlassianClientSecret: parsed.ATLASSIAN_CLIENT_SECRET,
     databaseUrl: parsed.DATABASE_URL,
     useInMemoryDb: parsed.USE_IN_MEMORY_DB,
     jiraBaseUrl: parsed.JIRA_BASE_URL ?? parsed.JIRA_SITE_URL,

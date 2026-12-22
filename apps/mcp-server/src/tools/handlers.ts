@@ -117,6 +117,17 @@ export class LocalHashQueryEmbedder implements QueryEmbedder {
 
 import { ByokMissingCredentialsError, type ByokResolution } from '../byok.js';
 
+export class InsufficientScopeError extends Error {
+  readonly code = 'insufficient_scope';
+  readonly requiredScope: string;
+
+  constructor(requiredScope: string) {
+    super(`Insufficient scope: tool requires "${requiredScope}".`);
+    this.name = 'InsufficientScopeError';
+    this.requiredScope = requiredScope;
+  }
+}
+
 export interface ToolContext {
   repo: DevFlowRepository;
   embedder: QueryEmbedder;
@@ -125,9 +136,29 @@ export interface ToolContext {
   defaultTopK: number;
   maxContextChars: number;
   byok?: ByokResolution;
+  grantedScopes?: ReadonlySet<string>;
 }
 
-function assertByokIfConfigured(ctx: ToolContext): void {
+export function requiredScopeForTool(toolName: string): string | null {
+  switch (toolName) {
+    case 'connect_jira_check':
+    case 'reveal_seed':
+    case 'verify_ticket_readiness':
+    case 'expand_neighbors':
+    case 'query_jira_rag':
+    case 'list_blockers':
+      return 'jira:read';
+    case 'record_agent_memory':
+      return 'memory:write';
+    default:
+      return null;
+  }
+}
+
+function assertByokIfConfigured(ctx: ToolContext, requiredScope?: string): void {
+  if (requiredScope && ctx.grantedScopes && !ctx.grantedScopes.has(requiredScope)) {
+    throw new InsufficientScopeError(requiredScope);
+  }
   if (ctx.byok && !ctx.byok.ok) {
     throw new ByokMissingCredentialsError(ctx.byok.missing, ctx.byok.guidance);
   }
@@ -207,7 +238,7 @@ export async function handleRevealSeed(
   ctx: ToolContext,
   input: { issue_key: string },
 ): Promise<SeedRevealResponse> {
-  assertByokIfConfigured(ctx);
+  assertByokIfConfigured(ctx, 'jira:read');
   const contract = await ctx.repo.getIssueContract(input.issue_key, ctx.scope);
   if (!contract) {
     throw new Error(`Issue ${input.issue_key} not found or outside caller ACL scope.`);
@@ -223,7 +254,7 @@ export async function handleVerifyTicketReadiness(
   ctx: ToolContext,
   input: { issue_key: string },
 ): Promise<ReadinessReport> {
-  assertByokIfConfigured(ctx);
+  assertByokIfConfigured(ctx, 'jira:read');
   const contract = await ctx.repo.getIssueContract(input.issue_key, ctx.scope);
   if (!contract) {
     throw new Error(`Issue ${input.issue_key} not found or outside caller ACL scope.`);
@@ -299,7 +330,7 @@ export async function handleExpandNeighbors(
   neighbors: GraphNeighbor[];
   acl_scope: AclScope;
 }> {
-  assertByokIfConfigured(ctx);
+  assertByokIfConfigured(ctx, 'jira:read');
   const effectiveDepth = Math.min(Math.max(Math.trunc(input.max_depth ?? 1), 0), 2);
   const neighbors = await ctx.repo.expandNeighbors(
     input.node_id,
@@ -334,7 +365,7 @@ export async function handleQueryJiraRag(
     min_score?: number;
   },
 ): Promise<QueryJiraRagResult> {
-  assertByokIfConfigured(ctx);
+  assertByokIfConfigured(ctx, 'jira:read');
   const topK = input.top_k ?? ctx.defaultTopK;
   const minScore = input.min_score ?? ctx.defaultMinScore;
 
@@ -410,7 +441,7 @@ export async function handleRecordAgentMemory(
     source_tier?: string;
   },
 ): Promise<{ node: MemoryNode; source_tier_enforced: 'agent_verified' }> {
-  assertByokIfConfigured(ctx);
+  assertByokIfConfigured(ctx, 'memory:write');
   // Server-gated invariant: agent writes cannot claim jira_authoritative tier.
   if (input.source_tier && input.source_tier !== 'agent_verified') {
     throw new Error(
@@ -466,7 +497,7 @@ export async function handleListBlockers(
     is_open: boolean;
   }>;
 }> {
-  assertByokIfConfigured(ctx);
+  assertByokIfConfigured(ctx, 'jira:read');
   const contract = await ctx.repo.getIssueContract(input.issue_key, ctx.scope);
   if (!contract) {
     throw new Error(`Issue ${input.issue_key} not found or outside caller ACL scope.`);
