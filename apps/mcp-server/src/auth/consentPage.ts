@@ -18,12 +18,23 @@ export interface ConsentPageParams {
 }
 
 /**
- * Renders a minimal dark-mode DevFlow Connect & Consent screen (#0a0a0a telemetry aesthetic).
+ * Renders a minimal dark-mode DevFlow Connect & Consent screen cohesive with the
+ * public homepage design system (#050505 canvas / #0a0a0a surface / #111111 elevated).
  * All dynamic values are strictly HTML-escaped to prevent XSS.
  */
+const SCOPE_DESCRIPTIONS: Record<string, string> = {
+  'jira:read': 'Read sanitized contracts, blockers, and RAG citations',
+  'memory:write': 'Record verified decisions and gotchas from coding sessions',
+  offline_access: 'Issue rotating refresh tokens for persistent connectors',
+};
+
 export function renderConsentPage(params: ConsentPageParams): string {
   const scopeItems = params.scopes
-    .map((scope) => `<li><code>${escapeHtml(scope)}</code></li>`)
+    .map((scope) => {
+      const desc = SCOPE_DESCRIPTIONS[scope];
+      const descHtml = desc ? `<span class="scope-desc">${escapeHtml(desc)}</span>` : '';
+      return `<li class="scope-item"><code class="scope-pill">${escapeHtml(scope)}</code>${descHtml}</li>`;
+    })
     .join('');
 
   const errorBanner = params.errorMessage
@@ -33,60 +44,197 @@ export function renderConsentPage(params: ConsentPageParams): string {
   const atlassianButton = params.atlassianAuthUrl
     ? `<a class="btn-primary" href="${escapeHtml(params.atlassianAuthUrl)}">Continue with Atlassian Jira (OAuth 2.0)</a>
        <div class="divider"><span>or connect with a Jira API token (BYOK)</span></div>`
-    : `<div class="note">Enter your Jira Cloud credentials below. They are verified live and stored encrypted with AES-256-GCM — never exposed to the AI client.</div>`;
+    : `<div class="note">Enter your Jira Cloud credentials below. DevFlow verifies them live against <code>/rest/api/3/myself</code> and encrypts them with <strong>AES-256-GCM</strong>. They are never sent to the AI client.</div>`;
 
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Connect Jira — DevFlow MCP</title>
+  <title>Connect Jira | DevFlow MCP</title>
   <style>
-    :root { color-scheme: dark; }
-    * { box-sizing: border-box; }
+    :root {
+      color-scheme: dark;
+      --bg-canvas: #050505;
+      --bg-surface: #0a0a0a;
+      --bg-elevated: #111111;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --color-accent: #38bdf8;
+      --color-accent-dim: rgba(56, 189, 248, 0.12);
+      --color-ready: #10b981;
+      --color-blocked: #f43f5e;
+      --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
-      background: #0a0a0a;
-      color: #f4f4f5;
-      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 24px;
+      padding: 24px 16px;
+    }
+    .shell {
+      width: 100%;
+      max-width: 460px;
+    }
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding: 0 2px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--text-primary);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: -0.02em;
+    }
+    .spec-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--color-accent);
+      background: var(--color-accent-dim);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 9999px;
+      padding: 3px 9px;
+      letter-spacing: 0.02em;
     }
     .card {
       width: 100%;
-      max-width: 440px;
-      background: #111113;
-      border: 1px solid #27272a;
-      border-radius: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
       padding: 28px;
     }
-    h1 { margin: 0 0 6px; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
-    .sub { margin: 0 0 20px; font-size: 13px; color: #a1a1aa; line-height: 1.5; }
-    .meta {
-      background: #09090b;
-      border: 1px solid #27272a;
-      border-radius: 8px;
-      padding: 12px 14px;
-      margin-bottom: 18px;
-      font-size: 12px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      color: #d4d4d8;
+    h1 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
     }
-    .meta strong { color: #fafafa; }
-    ul.scopes { margin: 8px 0 0; padding-left: 18px; }
-    ul.scopes li { margin: 3px 0; }
-    .note { font-size: 12px; color: #a1a1aa; margin-bottom: 14px; line-height: 1.45; }
+    .sub {
+      margin: 0 0 20px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+    .sub strong { color: var(--text-primary); font-weight: 600; }
+    .meta {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 18px;
+    }
+    .redirect-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .redirect-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+    .redirect-host {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-ready);
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 6px;
+      padding: 3px 8px;
+      word-break: break-all;
+    }
+    .scopes-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    ul.scopes {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .scope-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .scope-pill {
+      display: inline-block;
+      width: fit-content;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-primary);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
+      border-radius: 9999px;
+      padding: 2px 9px;
+    }
+    .scope-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding-left: 2px;
+    }
+    .note {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+    .note code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-primary);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .note strong { color: var(--text-primary); font-weight: 500; }
     .error {
-      background: #2b1114;
-      border: 1px solid #7f1d1d;
-      color: #fecaca;
+      background: rgba(244, 63, 94, 0.1);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      color: #fecdd3;
       border-radius: 8px;
       padding: 10px 12px;
       font-size: 12px;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
     }
     .btn-primary, button {
       width: 100%;
@@ -97,60 +245,138 @@ export function renderConsentPage(params: ConsentPageParams): string {
       border-radius: 8px;
       font-size: 13px;
       font-weight: 600;
+      letter-spacing: -0.01em;
       text-decoration: none;
       cursor: pointer;
-      border: 1px solid #3f3f46;
-      background: #f4f4f5;
-      color: #09090b;
+      border: 1px solid var(--text-primary);
+      background: var(--text-primary);
+      color: var(--bg-canvas);
+      transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
     }
-    .btn-primary:hover, button:hover { background: #e4e4e7; }
+    .btn-primary:hover, button:hover { opacity: 0.9; }
+    .btn-primary:focus-visible, button:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
     .divider {
-      text-align: center;
+      display: flex;
+      align-items: center;
+      gap: 10px;
       margin: 18px 0;
-      font-size: 11px;
-      color: #71717a;
+      font-size: 10px;
+      color: var(--text-muted);
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.06em;
+      font-family: var(--font-mono);
     }
-    label { display: block; font-size: 12px; color: #d4d4d8; margin: 12px 0 5px; }
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border-subtle);
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin: 12px 0 5px;
+    }
     input {
       width: 100%;
       padding: 9px 11px;
-      border-radius: 7px;
-      border: 1px solid #27272a;
-      background: #09090b;
-      color: #f4f4f5;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
       font-size: 13px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: var(--font-mono);
+      transition: border-color 160ms var(--ease-out);
     }
-    input:focus { outline: 2px solid #52525b; border-color: #71717a; }
-    button { margin-top: 16px; }
-    .footer { margin-top: 16px; font-size: 11px; color: #71717a; line-height: 1.4; }
+    input::placeholder { color: var(--text-muted); }
+    input:hover { border-color: var(--border-strong); }
+    input:focus { border-color: var(--color-accent); outline: none; }
+    button { margin-top: 18px; }
+    .footer-note {
+      margin: 16px 0 0;
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+    .back-row {
+      margin-top: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .back-link {
+      color: var(--text-secondary);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: color 160ms var(--ease-out);
+    }
+    .back-link:hover { color: var(--text-primary); }
+    .trust-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; }
+    }
   </style>
 </head>
 <body>
-  <main class="card">
-    <h1>Connect Jira to DevFlow</h1>
-    <p class="sub"><strong>${escapeHtml(params.clientName)}</strong> requests access to your Jira workspace via MCP.</p>
-    <div class="meta">
-      <div>Redirect host: <strong>${escapeHtml(params.redirectHost)}</strong></div>
-      <div>Scopes:</div>
-      <ul class="scopes">${scopeItems}</ul>
-    </div>
-    ${errorBanner}
-    ${atlassianButton}
-    <form method="POST" action="/oauth/authorize/byok">
-      <input type="hidden" name="auth_state" value="${escapeHtml(params.stateToken)}" />
-      <label for="jira_base_url">Jira Cloud Site URL</label>
-      <input id="jira_base_url" name="jira_base_url" type="url" required placeholder="https://your-team.atlassian.net" value="${escapeHtml(params.defaultJiraBaseUrl ?? '')}" />
-      <label for="jira_email">Atlassian Account Email</label>
-      <input id="jira_email" name="jira_email" type="email" required placeholder="you@company.com" />
-      <label for="jira_api_token">Jira API Token</label>
-      <input id="jira_api_token" name="jira_api_token" type="password" required autocomplete="off" placeholder="Paste scoped API token" />
-      <button type="submit">Verify &amp; Authorize</button>
-    </form>
-    <p class="footer">Short-lived JWT tokens are scoped strictly to DevFlow MCP. Your Jira credentials are never embedded in tokens, logs, or LLM context.</p>
-  </main>
+  <div class="shell">
+    <header class="top-bar">
+      <a class="brand" href="https://devflow.project7.me">
+        <svg width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0a0a0a" />
+          <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="7.25" stroke="rgba(255,255,255,0.16)" stroke-width="1.5" />
+          <circle cx="10.5" cy="11" r="2.75" fill="#38bdf8" />
+          <circle cx="21.5" cy="11" r="2.5" stroke="#fafafa" stroke-width="1.75" />
+          <circle cx="16" cy="21.5" r="2.75" fill="#fafafa" />
+          <path d="M13 12.1L19.1 11.4M11.8 13.4L14.7 19.1M20.2 13.3L17.3 19.1" stroke="rgba(255,255,255,0.42)" stroke-width="1.5" stroke-linecap="round" />
+        </svg>
+        <span>DevFlow</span>
+      </a>
+      <span class="spec-badge">OAuth 2.1 &middot; PKCE S256</span>
+    </header>
+    <main class="card">
+      <h1>Connect Jira to DevFlow</h1>
+      <p class="sub"><strong>${escapeHtml(params.clientName)}</strong> requests scoped access to your Jira workspace via MCP.</p>
+      <div class="meta">
+        <div class="redirect-row">
+          <span class="redirect-label">Redirecting to</span>
+          <strong class="redirect-host" title="Verify this hostname matches the client you trust">${escapeHtml(params.redirectHost)}</strong>
+        </div>
+        <div class="scopes-label">Requested scopes</div>
+        <ul class="scopes">${scopeItems}</ul>
+      </div>
+      ${errorBanner}
+      ${atlassianButton}
+      <form method="POST" action="/oauth/authorize/byok">
+        <input type="hidden" name="auth_state" value="${escapeHtml(params.stateToken)}" />
+        <label for="jira_base_url">Jira Cloud Site URL</label>
+        <input id="jira_base_url" name="jira_base_url" type="url" required placeholder="https://your-team.atlassian.net" value="${escapeHtml(params.defaultJiraBaseUrl ?? '')}" />
+        <label for="jira_email">Atlassian Account Email</label>
+        <input id="jira_email" name="jira_email" type="email" required placeholder="you@company.com" />
+        <label for="jira_api_token">Jira API Token</label>
+        <input id="jira_api_token" name="jira_api_token" type="password" required autocomplete="off" placeholder="Paste scoped API token" />
+        <button type="submit">Verify &amp; Authorize</button>
+      </form>
+      <p class="footer-note">Access tokens expire quickly and are bound strictly to <code>devflow.project7.me/mcp</code>. Your Jira credentials never appear in tokens, logs, or model context.</p>
+    </main>
+    <footer class="back-row">
+      <a class="back-link" href="https://devflow.project7.me">&larr; Back to devflow.project7.me</a>
+      <span class="trust-tag">AES-256-GCM Vault</span>
+    </footer>
+  </div>
 </body>
 </html>`;
 }
