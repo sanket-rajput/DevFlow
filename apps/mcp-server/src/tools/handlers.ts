@@ -1,6 +1,7 @@
 import {
   type AclScope,
   type DevFlowRepository,
+  type FrontierSummary,
   type GraphNeighbor,
   type IssueLink,
   type IssueLinkType,
@@ -15,6 +16,7 @@ import {
   hasAclAccess,
   normalizeVector,
 } from '@devflow/shared';
+import type { BoundedTtlCache } from '../cache.js';
 
 /**
  * Minimal embedder contract shared between the MCP server and worker.
@@ -135,9 +137,15 @@ export interface ToolContext {
   defaultMinScore: number;
   defaultTopK: number;
   maxContextChars: number;
+  maxNeighborNodes?: number;
+  tenantKey?: string | null;
+  readinessCache?: BoundedTtlCache<ReadinessReport>;
+  frontierCache?: BoundedTtlCache<FrontierSummary>;
   byok?: ByokResolution;
   grantedScopes?: ReadonlySet<string>;
 }
+
+export const EXPENSIVE_TOOLS = new Set(['query_jira_rag', 'reveal_seed', 'expand_neighbors']);
 
 export function requiredScopeForTool(toolName: string): string | null {
   switch (toolName) {
@@ -234,20 +242,55 @@ function applyChunkBudget(
   return { kept, truncated };
 }
 
+async function getCachedFrontierSummary(
+  ctx: ToolContext,
+  issueKey: string,
+  contentHash: string,
+): Promise<FrontierSummary | null> {
+  const cacheKey = `${ctx.tenantKey ?? 'default'}|${issueKey}|${contentHash}`;
+  const cached = ctx.frontierCache?.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+  const frontier = await ctx.repo.getFrontierSummary(issueKey, ctx.scope);
+  if (frontier) {
+    ctx.frontierCache?.set(cacheKey, frontier);
+  }
+  return frontier;
+}
+
+export type RevealSeedResult = SeedRevealResponse & {
+  data_boundary: {
+    raw_quote_fields: string[];
+    summary_fields: string[];
+    raw_quote_delimited: true;
+    trust_level: 'untrusted_jira_data';
+  };
+};
+
 export async function handleRevealSeed(
   ctx: ToolContext,
   input: { issue_key: string },
-): Promise<SeedRevealResponse> {
+): Promise<RevealSeedResult> {
   assertByokIfConfigured(ctx, 'jira:read');
   const contract = await ctx.repo.getIssueContract(input.issue_key, ctx.scope);
   if (!contract) {
     throw new Error(`Issue ${input.issue_key} not found or outside caller ACL scope.`);
   }
-  const frontier = await ctx.repo.getFrontierSummary(input.issue_key, ctx.scope);
+  const frontier = await getCachedFrontierSummary(ctx, input.issue_key, contract.content_hash);
   if (!frontier) {
     throw new Error(`Frontier summary unavailable for ${input.issue_key}.`);
   }
-  return { contract, frontier };
+  return {
+    contract,
+    frontier,
+    data_boundary: {
+      raw_quote_fields: ['contract.description_clean'],
+      summary_fields: ['frontier', 'contract.acceptance_criteria', 'contract.constraints'],
+      raw_quote_delimited: true,
+      trust_level: 'untrusted_jira_data',
+    },
+  };
 }
 
 export async function handleVerifyTicketReadiness(
@@ -258,6 +301,12 @@ export async function handleVerifyTicketReadiness(
   const contract = await ctx.repo.getIssueContract(input.issue_key, ctx.scope);
   if (!contract) {
     throw new Error(`Issue ${input.issue_key} not found or outside caller ACL scope.`);
+  }
+
+  const cacheKey = `${ctx.tenantKey ?? 'default'}|${input.issue_key}|${contract.content_hash}`;
+  const cached = ctx.readinessCache?.get(cacheKey);
+  if (cached) {
+    return cached;
   }
 
   const openBlockers: IssueLink[] = contract.blockers.filter(
@@ -273,7 +322,7 @@ export async function handleVerifyTicketReadiness(
       reasons.push(`Blocked by ${blocker.target_key} (status: ${statusLabel}).`);
       checklist.push(`Wait for or resolve blocker ${blocker.target_key} before implementing.`);
     }
-    return {
+    const blockedReport: ReadinessReport = {
       issue_key: contract.issue_key,
       status: 'BLOCKED',
       reasons,
@@ -281,6 +330,8 @@ export async function handleVerifyTicketReadiness(
       clarification_checklist: checklist,
       evaluated_at: new Date().toISOString(),
     };
+    ctx.readinessCache?.set(cacheKey, blockedReport);
+    return blockedReport;
   }
 
   const criticalMissing = contract.missing_fields.filter(
@@ -297,7 +348,7 @@ export async function handleVerifyTicketReadiness(
         checklist.push(`Populate ${field} on ${contract.issue_key}.`);
       }
     }
-    return {
+    const ambiguousReport: ReadinessReport = {
       issue_key: contract.issue_key,
       status: 'AMBIGUOUS',
       reasons,
@@ -305,9 +356,11 @@ export async function handleVerifyTicketReadiness(
       clarification_checklist: checklist,
       evaluated_at: new Date().toISOString(),
     };
+    ctx.readinessCache?.set(cacheKey, ambiguousReport);
+    return ambiguousReport;
   }
 
-  return {
+  const readyReport: ReadinessReport = {
     issue_key: contract.issue_key,
     status: 'READY',
     reasons: ['No open blockers and acceptance criteria are present.'],
@@ -315,6 +368,8 @@ export async function handleVerifyTicketReadiness(
     clarification_checklist: [],
     evaluated_at: new Date().toISOString(),
   };
+  ctx.readinessCache?.set(cacheKey, readyReport);
+  return readyReport;
 }
 
 export async function handleExpandNeighbors(
@@ -328,20 +383,46 @@ export async function handleExpandNeighbors(
   seed_id: string;
   max_depth: number;
   neighbors: GraphNeighbor[];
+  total_available: number;
+  max_nodes: number;
+  truncated: boolean;
+  token_budget_chars: number;
+  data_boundary: 'untrusted_jira_data';
   acl_scope: AclScope;
 }> {
   assertByokIfConfigured(ctx, 'jira:read');
   const effectiveDepth = Math.min(Math.max(Math.trunc(input.max_depth ?? 1), 0), 2);
-  const neighbors = await ctx.repo.expandNeighbors(
+  const maxNodes = Math.max(1, ctx.maxNeighborNodes ?? 50);
+  const rawNeighbors = await ctx.repo.expandNeighbors(
     input.node_id,
     input.edge_types ?? [],
     effectiveDepth,
     ctx.scope,
   );
+
+  const bounded: GraphNeighbor[] = [];
+  let usedChars = 0;
+  let truncated = rawNeighbors.length > maxNodes;
+
+  for (const neighbor of rawNeighbors.slice(0, maxNodes)) {
+    const cost = neighbor.summary.length + neighbor.neighbor_id.length + 32;
+    if (bounded.length > 0 && usedChars + cost > ctx.maxContextChars) {
+      truncated = true;
+      break;
+    }
+    bounded.push(neighbor);
+    usedChars += cost;
+  }
+
   return {
     seed_id: input.node_id,
     max_depth: effectiveDepth,
-    neighbors: neighbors.slice(0, 50),
+    neighbors: bounded,
+    total_available: rawNeighbors.length,
+    max_nodes: maxNodes,
+    truncated,
+    token_budget_chars: ctx.maxContextChars,
+    data_boundary: 'untrusted_jira_data',
     acl_scope: ctx.scope,
   };
 }
@@ -352,6 +433,8 @@ export type QueryJiraRagResult = RagQueryResponse & {
     embedder: string;
     min_score: number;
     top_k: number;
+    data_boundary: 'untrusted_jira_data';
+    raw_quote_delimited: true;
   };
 };
 
@@ -406,15 +489,42 @@ export async function handleQueryJiraRag(
         embedder: ctx.embedder.modelName,
         min_score: minScore,
         top_k: topK,
+        data_boundary: 'untrusted_jira_data',
+        raw_quote_delimited: true,
       },
     };
   }
 
   const { kept, truncated } = applyChunkBudget(response.chunks, ctx.maxContextChars);
   const keptSourceKeys = new Set(kept.map((c) => `${c.issue_key}|${c.section}|${c.source_id}`));
-  const citations = response.citations.filter((c) =>
-    keptSourceKeys.has(`${c.issue_key}|${c.section}|${c.source_id}`),
+  const uniqueIssues = new Map<string, { contentHash: string; updatedAt: string }>();
+  for (const chunk of kept) {
+    if (!uniqueIssues.has(chunk.issue_key)) {
+      uniqueIssues.set(chunk.issue_key, {
+        contentHash: chunk.content_hash,
+        updatedAt: chunk.updated_at,
+      });
+    }
+  }
+
+  const frontierByIssue = new Map<string, FrontierSummary | null>();
+  await Promise.all(
+    [...uniqueIssues.entries()].map(async ([issueKey, info]) => {
+      const frontier = await getCachedFrontierSummary(ctx, issueKey, info.contentHash);
+      frontierByIssue.set(issueKey, frontier);
+    }),
   );
+
+  const citations = response.citations
+    .filter((c) => keptSourceKeys.has(`${c.issue_key}|${c.section}|${c.source_id}`))
+    .map((citation) => {
+      const frontier = frontierByIssue.get(citation.issue_key);
+      return {
+        ...citation,
+        stale_memory_count: frontier?.stale_memory_count ?? 0,
+        last_synced_at: citation.updated_at,
+      };
+    });
 
   return {
     status: 'OK',
@@ -425,6 +535,8 @@ export async function handleQueryJiraRag(
       embedder: ctx.embedder.modelName,
       min_score: minScore,
       top_k: topK,
+      data_boundary: 'untrusted_jira_data',
+      raw_quote_delimited: true,
     },
   };
 }

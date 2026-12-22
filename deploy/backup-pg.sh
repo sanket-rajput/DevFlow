@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Daily pg_dump backup script with retention pruning (for self-hosted pgvector).
-# Suggested crontab (03:15 UTC daily):
-#   15 3 * * * /opt/devflow/deploy/backup-pg.sh >> /var/log/devflow-backup.log 2>&1
+# Daily pg_dump backup script with 7-day retention pruning (for self-hosted pgvector).
+# Suggested crontab (03:15 UTC daily): see deploy/cron.example
 
 BACKUP_DIR="${BACKUP_DIR:-/opt/devflow/backups}"
-RETENTION_DAYS="${RETENTION_DAYS:-14}"
+RETENTION_DAYS="${RETENTION_DAYS:-7}"
 CONTAINER_NAME="${POSTGRES_CONTAINER:-devflow-postgres}"
 POSTGRES_USER="${POSTGRES_USER:-postgres}"
 POSTGRES_DB="${POSTGRES_DB:-devflow}"
@@ -25,6 +24,11 @@ else
 fi
 
 chmod 600 "${OUT_FILE}"
+if [ ! -s "${OUT_FILE}" ]; then
+  echo "[${TIMESTAMP}] ERROR: Backup file is empty: ${OUT_FILE}" >&2
+  exit 1
+fi
+
 echo "[${TIMESTAMP}] Backup written: ${OUT_FILE} ($(du -h "${OUT_FILE}" | cut -f1))"
 
 find "${BACKUP_DIR}" -name 'devflow_*.sql.gz' -type f -mtime +"${RETENTION_DAYS}" -delete

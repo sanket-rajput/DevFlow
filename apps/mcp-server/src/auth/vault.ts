@@ -1,5 +1,5 @@
 import type { OAuthStore } from '@devflow/shared';
-import { decryptSecret, encryptSecret } from './crypto.js';
+import { type EncryptionKeyring, decryptWithKeyring, encryptSecret } from './crypto.js';
 
 export interface StoredByokPayload {
   type: 'byok_vault';
@@ -32,12 +32,32 @@ export interface AtlassianRefreshConfig {
   fetchFn?: typeof fetch;
 }
 
+export interface ReencryptSummary {
+  dryRun: boolean;
+  sourceKeyVersion: string;
+  targetKeyVersion: string;
+  scanned: number;
+  reencrypted: number;
+  failed: number;
+  failedTenants: string[];
+}
+
 export class JiraCredentialVault {
+  private readonly keyring: EncryptionKeyring;
+
   constructor(
     private readonly store: OAuthStore,
-    private readonly encryptionKey: Buffer,
+    encryptionKeyOrKeyring: Buffer | EncryptionKeyring,
     private readonly atlassian?: AtlassianRefreshConfig,
-  ) {}
+  ) {
+    this.keyring = Buffer.isBuffer(encryptionKeyOrKeyring)
+      ? { current: { kid: 'v1', key: encryptionKeyOrKeyring } }
+      : encryptionKeyOrKeyring;
+  }
+
+  getCurrentKeyVersion(): string {
+    return this.keyring.current.kid;
+  }
 
   async saveByokConnection(params: {
     tenantKey: string;
@@ -51,7 +71,7 @@ export class JiraCredentialVault {
       email: params.email,
       api_token: params.apiToken,
     };
-    const encrypted = encryptSecret(JSON.stringify(payload), this.encryptionKey);
+    const encrypted = encryptSecret(JSON.stringify(payload), this.keyring.current.key);
     await this.store.upsertJiraConnection({
       tenant_key: params.tenantKey,
       auth_method: 'byok_vault',
@@ -63,6 +83,7 @@ export class JiraCredentialVault {
       credential_tag: encrypted.tag,
       allowed_projects: params.allowedProjects,
       token_expires_at: null,
+      key_version: this.keyring.current.kid,
     });
   }
 
@@ -80,7 +101,7 @@ export class JiraCredentialVault {
       access_token: params.accessToken,
       refresh_token: params.refreshToken,
     };
-    const encrypted = encryptSecret(JSON.stringify(payload), this.encryptionKey);
+    const encrypted = encryptSecret(JSON.stringify(payload), this.keyring.current.key);
     const expiresAt = new Date(Date.now() + params.expiresInSeconds * 1000).toISOString();
     await this.store.upsertJiraConnection({
       tenant_key: params.tenantKey,
@@ -93,12 +114,14 @@ export class JiraCredentialVault {
       credential_tag: encrypted.tag,
       allowed_projects: params.allowedProjects,
       token_expires_at: expiresAt,
+      key_version: this.keyring.current.kid,
     });
   }
 
   /**
-   * Loads and decrypts Jira credentials for a tenant, auto-refreshing Atlassian 3LO
-   * access tokens when expiring within 2 minutes.
+   * Loads and decrypts Jira credentials for a tenant using keyring fallback
+   * (`current` + `previous`), auto-refreshing Atlassian 3LO access tokens
+   * when expiring within 2 minutes.
    */
   async loadCredentials(tenantKey: string): Promise<ResolvedVaultCredentials | null> {
     const record = await this.store.getJiraConnection(tenantKey);
@@ -106,13 +129,14 @@ export class JiraCredentialVault {
       return null;
     }
 
-    const decrypted = decryptSecret(
+    const { plaintext } = decryptWithKeyring(
       record.encrypted_credentials,
       record.credential_iv,
       record.credential_tag,
-      this.encryptionKey,
+      this.keyring,
+      record.key_version,
     );
-    const payload = JSON.parse(decrypted) as StoredJiraCredentialPayload;
+    const payload = JSON.parse(plaintext) as StoredJiraCredentialPayload;
 
     if (payload.type === 'byok_vault') {
       return {
@@ -179,5 +203,84 @@ export class JiraCredentialVault {
       accessToken,
       allowedProjects: record.allowed_projects,
     };
+  }
+
+  /**
+   * Batched dry-run or live re-encryption from `sourceKeyVersion` to `keyring.current.kid`.
+   * Zero-downtime safe: active tenants continue decrypting via keyring fallback during rollout.
+   */
+  async reencryptConnections(options: {
+    sourceKeyVersion?: string;
+    batchSize?: number;
+    dryRun?: boolean;
+  }): Promise<ReencryptSummary> {
+    const sourceKeyVersion = options.sourceKeyVersion ?? this.keyring.previous?.kid ?? 'v1';
+    const targetKeyVersion = this.keyring.current.kid;
+    const batchSize = Math.max(1, Math.trunc(options.batchSize ?? 100));
+    const dryRun = options.dryRun ?? true;
+
+    const summary: ReencryptSummary = {
+      dryRun,
+      sourceKeyVersion,
+      targetKeyVersion,
+      scanned: 0,
+      reencrypted: 0,
+      failed: 0,
+      failedTenants: [],
+    };
+
+    if (!this.store.listJiraConnectionsByKeyVersion) {
+      throw new Error('OAuthStore does not support listJiraConnectionsByKeyVersion.');
+    }
+
+    if (sourceKeyVersion === targetKeyVersion) {
+      return summary;
+    }
+
+    while (true) {
+      const batch = await this.store.listJiraConnectionsByKeyVersion(sourceKeyVersion, batchSize);
+      if (batch.length === 0) {
+        break;
+      }
+
+      for (const record of batch) {
+        summary.scanned += 1;
+        try {
+          const { plaintext } = decryptWithKeyring(
+            record.encrypted_credentials,
+            record.credential_iv,
+            record.credential_tag,
+            this.keyring,
+            record.key_version,
+          );
+          if (!dryRun) {
+            const encrypted = encryptSecret(plaintext, this.keyring.current.key);
+            await this.store.upsertJiraConnection({
+              tenant_key: record.tenant_key,
+              auth_method: record.auth_method,
+              jira_base_url: record.jira_base_url,
+              jira_cloud_id: record.jira_cloud_id,
+              jira_account_email: record.jira_account_email,
+              encrypted_credentials: encrypted.ciphertext,
+              credential_iv: encrypted.iv,
+              credential_tag: encrypted.tag,
+              allowed_projects: record.allowed_projects,
+              token_expires_at: record.token_expires_at,
+              key_version: targetKeyVersion,
+            });
+          }
+          summary.reencrypted += 1;
+        } catch {
+          summary.failed += 1;
+          summary.failedTenants.push(record.tenant_key);
+        }
+      }
+
+      if (dryRun || batch.length < batchSize || summary.failed === batch.length) {
+        break;
+      }
+    }
+
+    return summary;
   }
 }

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { WorkerConfig } from './config.js';
 import type { JiraPollingScheduler } from './ingest/poller.js';
 import { type JiraSyncService, verifyWebhookSignature } from './ingest/syncService.js';
+import { type WebhookDeadLetter, WebhookCoalescer } from './ingest/webhookQueue.js';
 
 const CLOSED_STATUSES = new Set(['done', 'closed', 'resolved', 'cancelled', 'canceled']);
 
@@ -127,18 +128,49 @@ function verifyBearerToken(authHeader: string | undefined, expectedToken: string
   return timingSafeEqual(providedBuf, expectedBuf);
 }
 
+export interface WorkerServerOptions {
+  /**
+   * When true, `POST /webhooks/jira` acknowledges with HTTP 202 and processes
+   * through `WebhookCoalescer` (burst coalescing per issue_key + retry + DLQ).
+   * Defaults to false so synchronous callers/tests receive immediate `syncResult`.
+   */
+  coalesceWebhooks?: boolean;
+  maxWebhookConcurrency?: number;
+  maxWebhookAttempts?: number;
+  onWebhookDeadLetter?: (entry: WebhookDeadLetter) => Promise<void> | void;
+}
+
 export function createWorkerServer(
   config: WorkerConfig,
   syncService: JiraSyncService,
   poller?: JiraPollingScheduler | null,
+  options: WorkerServerOptions = {},
 ) {
   const logger = createLogger({ service: 'devflow-worker', level: config.logLevel });
   const defaultScope: AclScope = {
     allowed_projects: config.defaultAllowedProjects,
     allowed_groups: config.defaultAllowedGroups,
   };
+  const webhookQueue = new WebhookCoalescer(
+    async (job) => {
+      await syncService.handleWebhook(job.rawPayload);
+    },
+    {
+      maxConcurrency: options.maxWebhookConcurrency ?? 2,
+      maxAttempts: options.maxWebhookAttempts ?? 3,
+      onDeadLetter: async (entry) => {
+        logger.error('webhook_dead_letter', {
+          issue_key: entry.issue_key,
+          event_type: entry.event_type,
+          attempts: entry.attempts,
+          error: entry.last_error,
+        });
+        await options.onWebhookDeadLetter?.(entry);
+      },
+    },
+  );
 
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     const startedAt = Date.now();
     const requestId =
       typeof req.headers['x-request-id'] === 'string' && req.headers['x-request-id'].trim()
@@ -172,6 +204,7 @@ export function createWorkerServer(
             cache: syncService.getCachedCounts(),
             writeback_enabled: config.enableJiraWriteback,
             poller: poller?.getStatus() ?? null,
+            webhook_queue: webhookQueue.getStats(),
             embedder: syncService.getEmbedderInfo(),
           },
           requestId,
@@ -318,6 +351,36 @@ export function createWorkerServer(
           return;
         }
 
+        if (options.coalesceWebhooks) {
+          let issueKey = 'UNKNOWN';
+          let eventType = 'jira:webhook';
+          try {
+            const preview = JSON.parse(rawBody.toString('utf8')) as {
+              webhookEvent?: unknown;
+              issue?: { key?: unknown };
+            };
+            if (typeof preview.issue?.key === 'string') {
+              issueKey = preview.issue.key;
+            }
+            if (typeof preview.webhookEvent === 'string') {
+              eventType = preview.webhookEvent;
+            }
+          } catch {
+            sendJson(res, 400, { error: 'Invalid JSON webhook payload.' }, requestId);
+            logFinish(400, { reason: 'invalid_json' });
+            return;
+          }
+          const queued = webhookQueue.enqueue(issueKey, eventType, rawBody);
+          sendJson(
+            res,
+            202,
+            { accepted: true, queued: true, coalesced: queued.coalesced, issue_key: issueKey },
+            requestId,
+          );
+          logFinish(202, { issue_key: issueKey, coalesced: queued.coalesced });
+          return;
+        }
+
         const result = await syncService.handleWebhook(rawBody);
         sendJson(res, 200, result, requestId);
         logFinish(200, {
@@ -450,5 +513,9 @@ export function createWorkerServer(
       });
       sendJson(res, 500, { error: message }, requestId);
     }
+  });
+
+  return Object.assign(server, {
+    drainWebhookQueue: () => webhookQueue.waitForIdle(),
   });
 }

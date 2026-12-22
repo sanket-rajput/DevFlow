@@ -10,7 +10,7 @@ import {
   createOAuthStore,
   createRepository,
 } from '@devflow/shared';
-import { JiraCredentialVault, parseEncryptionKey } from './auth/index.js';
+import { type EncryptionKeyring, JiraCredentialVault, parseEncryptionKey } from './auth/index.js';
 import { loadMcpConfig } from './config.js';
 import { LocalHashQueryEmbedder } from './tools/handlers.js';
 import { createMcpHttpServer } from './transports/http.js';
@@ -104,11 +104,26 @@ async function startIfMain(): Promise<void> {
       })
     : undefined;
 
+  const keyring: EncryptionKeyring | undefined = config.credentialEncryptionKey
+    ? {
+        current: {
+          kid: config.credentialEncryptionKeyVersion,
+          key: parseEncryptionKey(config.credentialEncryptionKey),
+        },
+        previous: config.credentialEncryptionPreviousKey
+          ? {
+              kid: config.credentialEncryptionPreviousKeyVersion,
+              key: parseEncryptionKey(config.credentialEncryptionPreviousKey),
+            }
+          : undefined,
+      }
+    : undefined;
+
   const vault =
-    config.oauthEnabled && oauthStore && config.credentialEncryptionKey
+    config.oauthEnabled && oauthStore && keyring
       ? new JiraCredentialVault(
           oauthStore,
-          parseEncryptionKey(config.credentialEncryptionKey),
+          keyring,
           config.atlassianClientId && config.atlassianClientSecret
             ? {
                 clientId: config.atlassianClientId,

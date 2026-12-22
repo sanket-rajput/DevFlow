@@ -4,14 +4,18 @@ import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
 import {
   type AclScope,
   type DevFlowRepository,
+  type FrontierSummary,
   type OAuthStore,
+  type ReadinessReport,
   createLogger,
 } from '@devflow/shared';
 import { type JiraCredentialVault, createOAuthRouter, verifyAccessToken } from '../auth/index.js';
 import { type ByokResolution, resolveByokCredentials } from '../byok.js';
+import { BoundedTtlCache } from '../cache.js';
 import type { McpServerConfig } from '../config.js';
 import { MCP_SERVER_NAME, MCP_SERVER_VERSION, createDevFlowMcpServer } from '../server.js';
-import { type QueryEmbedder, requiredScopeForTool } from '../tools/handlers.js';
+import { EXPENSIVE_TOOLS, type QueryEmbedder, requiredScopeForTool } from '../tools/handlers.js';
+import { ConcurrencySemaphore, InMemorySlidingWindowLimiter } from './rateLimiter.js';
 
 function safeEquals(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
@@ -66,30 +70,6 @@ function readJsonBody(req: IncomingMessage): Promise<unknown> {
   });
 }
 
-class SlidingWindowRateLimiter {
-  private readonly buckets = new Map<string, number[]>();
-  private readonly windowMs = 60_000;
-
-  constructor(private readonly maxPerMinute: number) {}
-
-  allow(key: string): { allowed: boolean; retryAfterSec: number } {
-    const now = Date.now();
-    const cutoff = now - this.windowMs;
-    const recent = (this.buckets.get(key) ?? []).filter((ts) => ts > cutoff);
-
-    if (recent.length >= this.maxPerMinute) {
-      const oldest = recent[0] ?? now;
-      const retryAfterSec = Math.max(1, Math.ceil((oldest + this.windowMs - now) / 1000));
-      this.buckets.set(key, recent);
-      return { allowed: false, retryAfterSec };
-    }
-
-    recent.push(now);
-    this.buckets.set(key, recent);
-    return { allowed: true, retryAfterSec: 0 };
-  }
-}
-
 export interface CreateMcpHttpServerParams {
   config: McpServerConfig;
   repo: DevFlowRepository;
@@ -101,7 +81,15 @@ export interface CreateMcpHttpServerParams {
 
 export function createMcpHttpServer(params: CreateMcpHttpServerParams) {
   const { config, repo, embedder, oauthStore, vault, fetchFn } = params;
-  const rateLimiter = new SlidingWindowRateLimiter(config.rateLimitPerMin);
+  const baselineLimiter = new InMemorySlidingWindowLimiter(config.rateLimitPerMin);
+  const sseLimiter = new InMemorySlidingWindowLimiter(config.sseRateLimitPerMin);
+  const sseSemaphore = new ConcurrencySemaphore(config.sseMaxConcurrentPerTenant);
+  const expensiveToolLimiter = new InMemorySlidingWindowLimiter(
+    config.expensiveToolRateLimitPerMin,
+  );
+  const expensiveToolSemaphore = new ConcurrencySemaphore(config.expensiveToolMaxConcurrency);
+  const readinessCache = new BoundedTtlCache<ReadinessReport>(config.readCacheTtlMs);
+  const frontierCache = new BoundedTtlCache<FrontierSummary>(config.readCacheTtlMs);
   const logger = createLogger({ service: MCP_SERVER_NAME, level: config.logLevel });
 
   const issuer = config.publicBaseUrl.replace(/\/+$/, '');
@@ -243,7 +231,9 @@ export function createMcpHttpServer(params: CreateMcpHttpServerParams) {
             storedCreds.allowedProjects.length > 0
               ? storedCreds.allowedProjects
               : [...config.defaultScope.allowed_projects],
-          allowed_groups: [...config.defaultScope.allowed_groups],
+          allowed_groups: config.byokStrictMode
+            ? [...new Set([...config.defaultScope.allowed_groups, tenantKey])]
+            : [...config.defaultScope.allowed_groups],
         };
         byok = {
           ok: true,
@@ -292,6 +282,7 @@ export function createMcpHttpServer(params: CreateMcpHttpServerParams) {
       }
 
       authMode = 'legacy';
+      grantedScopes = new Set(config.legacyBearerAllowedScopes);
       byok = resolveByokCredentials({ headers: req.headers, config });
       if (config.byokStrictMode && !byok.ok) {
         const body = JSON.stringify({
@@ -328,9 +319,9 @@ export function createMcpHttpServer(params: CreateMcpHttpServerParams) {
     }
 
     const rateKey = tenantKey ? `${tokenId}:${tenantKey}` : tokenId;
-    const rate = rateLimiter.allow(rateKey);
+    const rate = baselineLimiter.allow(rateKey);
     if (!rate.allowed) {
-      const body = JSON.stringify({ error: 'Rate limit exceeded.' });
+      const body = JSON.stringify({ error: 'Rate limit exceeded.', bucket: 'baseline' });
       res.writeHead(429, {
         'Content-Type': 'application/json',
         'Retry-After': String(rate.retryAfterSec),
@@ -341,8 +332,43 @@ export function createMcpHttpServer(params: CreateMcpHttpServerParams) {
       return;
     }
 
-    // Parse JSON-RPC body on POST so OAuth scope step-up returns HTTP 403 insufficient_scope
+    // Separate bucket + concurrency cap for SSE/GET stream connections
+    let releaseSse: (() => void) | null = null;
+    if (method === 'GET') {
+      const sseRate = sseLimiter.allow(rateKey);
+      if (!sseRate.allowed) {
+        const body = JSON.stringify({ error: 'SSE stream rate limit exceeded.', bucket: 'sse' });
+        res.writeHead(429, {
+          'Content-Type': 'application/json',
+          'Retry-After': String(sseRate.retryAfterSec),
+          'Content-Length': Buffer.byteLength(body),
+          'X-Request-Id': requestId,
+        });
+        res.end(body);
+        return;
+      }
+      releaseSse = sseSemaphore.tryAcquire(rateKey);
+      if (!releaseSse) {
+        const body = JSON.stringify({
+          error: 'Too many concurrent SSE streams for this tenant.',
+          bucket: 'sse_concurrency',
+        });
+        res.writeHead(429, {
+          'Content-Type': 'application/json',
+          'Retry-After': '5',
+          'Content-Length': Buffer.byteLength(body),
+          'X-Request-Id': requestId,
+        });
+        res.end(body);
+        return;
+      }
+      res.once('close', releaseSse);
+      res.once('finish', releaseSse);
+    }
+
+    // Parse JSON-RPC body on POST so OAuth scope step-up & expensive-tool limits apply cleanly
     let parsedBody: unknown;
+    let releaseExpensive: (() => void) | null = null;
     if (method === 'POST') {
       try {
         parsedBody = await readJsonBody(req);
@@ -358,15 +384,13 @@ export function createMcpHttpServer(params: CreateMcpHttpServerParams) {
       }
 
       if (
-        authMode === 'oauth' &&
-        grantedScopes &&
         parsedBody &&
         typeof parsedBody === 'object' &&
         (parsedBody as { method?: unknown }).method === 'tools/call'
       ) {
         const toolName = (parsedBody as { params?: { name?: unknown } }).params?.name;
         const needed = typeof toolName === 'string' ? requiredScopeForTool(toolName) : null;
-        if (needed && !grantedScopes.has(needed)) {
+        if (grantedScopes && needed && !grantedScopes.has(needed)) {
           const body = JSON.stringify({
             error: 'insufficient_scope',
             error_description: `Tool "${String(toolName)}" requires scope "${needed}".`,
@@ -388,22 +412,70 @@ export function createMcpHttpServer(params: CreateMcpHttpServerParams) {
           });
           return;
         }
+
+        if (typeof toolName === 'string' && EXPENSIVE_TOOLS.has(toolName)) {
+          const toolRate = expensiveToolLimiter.allow(rateKey);
+          if (!toolRate.allowed) {
+            const body = JSON.stringify({
+              error: 'Expensive tool rate limit exceeded.',
+              bucket: 'expensive_tools',
+              tool: toolName,
+            });
+            res.writeHead(429, {
+              'Content-Type': 'application/json',
+              'Retry-After': String(toolRate.retryAfterSec),
+              'Content-Length': Buffer.byteLength(body),
+              'X-Request-Id': requestId,
+            });
+            res.end(body);
+            return;
+          }
+          releaseExpensive = expensiveToolSemaphore.tryAcquire(rateKey);
+          if (!releaseExpensive) {
+            const body = JSON.stringify({
+              error: 'Too many concurrent expensive tool calls.',
+              bucket: 'expensive_tools_concurrency',
+              tool: toolName,
+            });
+            res.writeHead(429, {
+              'Content-Type': 'application/json',
+              'Retry-After': '2',
+              'Content-Length': Buffer.byteLength(body),
+              'X-Request-Id': requestId,
+            });
+            res.end(body);
+            return;
+          }
+        }
       }
     }
 
-    const server = createDevFlowMcpServer({
-      repo,
-      embedder,
-      scope: effectiveScope,
-      defaultMinScore: config.ragMinSimilarity,
-      defaultTopK: config.ragTopK,
-      maxContextChars: config.maxContextChars,
-      byok,
-      grantedScopes,
-    });
-    const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-    await server.connect(transport);
-    await transport.handleRequest(req, res, parsedBody);
+    try {
+      const server = createDevFlowMcpServer({
+        repo,
+        embedder,
+        scope: effectiveScope,
+        defaultMinScore: config.ragMinSimilarity,
+        defaultTopK: config.ragTopK,
+        maxContextChars: config.maxContextChars,
+        maxNeighborNodes: config.maxNeighborNodes,
+        tenantKey,
+        readinessCache,
+        frontierCache,
+        byok,
+        grantedScopes,
+      });
+      const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+      await server.connect(transport);
+      await transport.handleRequest(req, res, parsedBody);
+    } finally {
+      if (releaseExpensive) {
+        releaseExpensive();
+      }
+      if (method !== 'GET' && releaseSse) {
+        releaseSse();
+      }
+    }
 
     logger.info('mcp_request_handled', {
       request_id: requestId,

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Repeatable, idempotent SQL migration runner for DevFlow (001 -> 004).
+# Repeatable, idempotent SQL migration runner for DevFlow (001 -> 006).
 # Usage:
 #   DATABASE_URL="postgresql://..." ./deploy/run-migrations.sh
 #   ./deploy/run-migrations.sh  (auto-sources ./.env if present)

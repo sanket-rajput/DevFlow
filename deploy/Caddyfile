@@ -17,13 +17,20 @@
   }
 
   handle /oauth/* {
+    request_body {
+      max_size 64KB
+    }
     reverse_proxy mcp-server:3001 {
       header_up X-Forwarded-Proto https
     }
   }
 
-  # MCP Streamable HTTP transport (OAuth JWT + legacy Bearer/BYOK auth in mcp-server)
+  # MCP Streamable HTTP transport (OAuth JWT + scoped legacy Bearer/BYOK auth,
+  # tiered baseline / SSE / expensive-tool rate limits enforced in mcp-server)
   handle /mcp* {
+    request_body {
+      max_size 1MB
+    }
     reverse_proxy mcp-server:3001 {
       flush_interval -1
       header_up X-Forwarded-Proto https
@@ -32,6 +39,9 @@
 
   # Jira Cloud webhook ingestion (raw-body HMAC-SHA256 verified in worker)
   handle /webhooks/jira* {
+    request_body {
+      max_size 2MB
+    }
     reverse_proxy worker:3002
   }
 

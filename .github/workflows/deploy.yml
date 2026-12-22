@@ -1,0 +1,215 @@
+name: Deploy to EC2
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Git SHA or branch to deploy (defaults to main)'
+        required: false
+        default: 'main'
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy DevFlow to EC2
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout target commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.event.workflow_run.head_sha }}
+
+      - name: Validate required deploy secrets
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_DEPLOY_DIR: ${{ secrets.EC2_DEPLOY_DIR }}
+        run: |
+          for var in EC2_HOST EC2_USER EC2_SSH_KEY EC2_DEPLOY_DIR; do
+            if [ -z "${!var}" ]; then
+              echo "ERROR: Missing required GitHub Secret: ${var}" >&2
+              exit 1
+            fi
+          done
+
+      - name: Configure SSH client
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/devflow_deploy
+          chmod 600 ~/.ssh/devflow_deploy
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Package release tarball (no secrets or build artifacts)
+        run: |
+          tar \
+            --exclude='./.git' \
+            --exclude='./.env' \
+            --exclude='./.env.*' \
+            --exclude='./backups' \
+            --exclude='./node_modules' \
+            --exclude='*/node_modules' \
+            --exclude='./dist' \
+            --exclude='*/dist' \
+            --exclude='./*.pem' \
+            --exclude='./*.key' \
+            -czf /tmp/devflow-release.tar.gz .
+
+      - name: Upload release tarball to EC2
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          scp -i ~/.ssh/devflow_deploy -o BatchMode=yes \
+            /tmp/devflow-release.tar.gz "${EC2_USER}@${EC2_HOST}:/tmp/devflow-release.tar.gz"
+
+      - name: Sync, migrate, rebuild, and restart services on EC2
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_DEPLOY_DIR: ${{ secrets.EC2_DEPLOY_DIR }}
+          DEPLOY_SHA: ${{ github.sha }}
+        run: |
+          ssh -i ~/.ssh/devflow_deploy -o BatchMode=yes "${EC2_USER}@${EC2_HOST}" \
+            "DEPLOY_DIR='${EC2_DEPLOY_DIR}' bash -s" <<'EOF'
+          set -euo pipefail
+
+          mkdir -p "${DEPLOY_DIR}" "${DEPLOY_DIR}/backups"
+          if [ ! -f "${DEPLOY_DIR}/.env" ]; then
+            echo "ERROR: ${DEPLOY_DIR}/.env is missing on EC2." >&2
+            exit 1
+          fi
+          chmod 600 "${DEPLOY_DIR}/.env"
+
+          OLD_CADDY_HASH=""
+          if [ -f "${DEPLOY_DIR}/deploy/Caddyfile" ]; then
+            OLD_CADDY_HASH="$(sha256sum "${DEPLOY_DIR}/deploy/Caddyfile" | awk '{print $1}')"
+          fi
+
+          # Extract cleanly while preserving .env and backups
+          tar -xzf /tmp/devflow-release.tar.gz -C "${DEPLOY_DIR}"
+          rm -f /tmp/devflow-release.tar.gz
+          chmod 600 "${DEPLOY_DIR}/.env"
+          chmod +x "${DEPLOY_DIR}/deploy/"*.sh
+
+          NEW_CADDY_HASH="$(sha256sum "${DEPLOY_DIR}/deploy/Caddyfile" | awk '{print $1}')"
+
+          cd "${DEPLOY_DIR}"
+
+          # Read Postgres user/db safely without printing secrets
+          PG_USER="$(grep -E '^POSTGRES_USER=' .env | head -n1 | cut -d= -f2- | tr -d '\r' || true)"
+          PG_DB="$(grep -E '^POSTGRES_DB=' .env | head -n1 | cut -d= -f2- | tr -d '\r' || true)"
+          PG_USER="${PG_USER:-postgres}"
+          PG_DB="${PG_DB:-devflow}"
+
+          # Run SQL migrations 001..006 idempotently with ON_ERROR_STOP=1
+          for file in db/migrations/[0-9][0-9][0-9]_*.sql; do
+            echo "Applying migration: $(basename "${file}")"
+            docker exec -i devflow-postgres \
+              psql -v ON_ERROR_STOP=1 -U "${PG_USER}" -d "${PG_DB}" < "${file}"
+          done
+
+          # Rebuild and restart app services without recreating postgres/caddy unnecessarily
+          docker compose --env-file "${DEPLOY_DIR}/.env" \
+            -f deploy/docker-compose.yml \
+            --profile self-hosted-db \
+            up -d --build mcp-server worker web
+
+          # Restart caddy only when Caddyfile changed so bind-mounted inode refreshes
+          if [ "${OLD_CADDY_HASH}" != "${NEW_CADDY_HASH}" ]; then
+            echo "Caddyfile changed; restarting devflow-caddy..."
+            docker restart devflow-caddy
+          else
+            echo "Caddyfile unchanged; keeping devflow-caddy running."
+          fi
+
+          # Reclaim dangling layers to protect EC2 root disk
+          docker image prune -f
+          EOF
+
+      - name: Run automated post-deploy HTTPS smoke checks
+        id: smoke
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          BASE_URL: https://devflow.project7.me
+        run: |
+          set -euo pipefail
+
+          wait_ok() {
+            local url="$1"
+            local label="$2"
+            for i in $(seq 1 12); do
+              if curl -fsS --max-time 8 "${url}" >/dev/null; then
+                echo "[OK] ${label}: ${url}"
+                return 0
+              fi
+              sleep 5
+            done
+            echo "[FAIL] ${label}: ${url} did not return 200 OK" >&2
+            return 1
+          }
+
+          wait_ok "${BASE_URL}/mcp/health" "mcp-health"
+          wait_ok "${BASE_URL}/api/worker/health" "worker-health"
+
+          WORKER_HEALTH="$(curl -fsS --max-time 8 "${BASE_URL}/api/worker/health")"
+          echo "${WORKER_HEALTH}" | grep -q '"webhook_queue"' || {
+            echo "[FAIL] worker health missing webhook_queue stats" >&2
+            exit 1
+          }
+          echo "[OK] worker-health includes webhook_queue"
+
+          wait_ok "${BASE_URL}/.well-known/oauth-protected-resource/mcp" "oauth-prm"
+
+          UNAUTH_HEADERS="$(curl -sS -D - -o /dev/null --max-time 8 -X POST "${BASE_URL}/mcp" -H 'Content-Type: application/json' -d '{}')"
+          echo "${UNAUTH_HEADERS}" | head -n1 | grep -q ' 401 ' || {
+            echo "[FAIL] Expected 401 on unauthenticated POST /mcp" >&2
+            exit 1
+          }
+          echo "${UNAUTH_HEADERS}" | grep -iq '^www-authenticate:' || {
+            echo "[FAIL] Missing WWW-Authenticate header on 401 response" >&2
+            exit 1
+          }
+          echo "[OK] Unauthenticated POST /mcp returns 401 with WWW-Authenticate"
+
+          BAD_AUTH_STATUS="$(curl -sS -o /tmp/bad_auth.json -w '%{http_code}' --max-time 8 "${BASE_URL}/oauth/authorize?client_id=smoke&redirect_uri=https://claude.ai/cb&resource=https://evil.example/mcp")"
+          if [ "${BAD_AUTH_STATUS}" != "400" ] || ! grep -q 'invalid_target' /tmp/bad_auth.json; then
+            echo "[FAIL] Expected 400 invalid_target for non-canonical resource (got ${BAD_AUTH_STATUS})" >&2
+            cat /tmp/bad_auth.json >&2
+            exit 1
+          fi
+          echo "[OK] Non-canonical resource rejected with 400 invalid_target"
+
+      - name: Print container diagnostics on failure
+        if: failure()
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          if [ -f ~/.ssh/devflow_deploy ]; then
+            ssh -i ~/.ssh/devflow_deploy -o BatchMode=yes "${EC2_USER}@${EC2_HOST}" \
+              "docker ps --format 'table {{.Names}}\t{{.Status}}' && echo '--- mcp-server ---' && docker logs --tail 40 devflow-mcp-server && echo '--- worker ---' && docker logs --tail 40 devflow-worker && echo '--- caddy ---' && docker logs --tail 40 devflow-caddy" || true
+          fi
+
+      - name: Clean up SSH key
+        if: always()
+        run: rm -f ~/.ssh/devflow_deploy /tmp/devflow-release.tar.gz /tmp/bad_auth.json

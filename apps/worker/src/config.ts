@@ -28,6 +28,7 @@ const RawWorkerEnvSchema = z.object({
   JIRA_WEBHOOK_SECRET: z.string().min(1).optional(),
   BACKFILL_ADMIN_TOKEN: z.string().min(1).optional(),
   ENABLE_JIRA_WRITEBACK: BooleanStringSchema.default(false),
+  WEBHOOK_COALESCE_ENABLED: BooleanStringSchema.default(false),
   ALLOWED_PROJECTS: z.string().optional(),
   ALLOWED_GROUPS: z.string().optional(),
   EMBEDDING_MODEL: z.string().min(1).default('Xenova/all-MiniLM-L6-v2'),
@@ -52,6 +53,7 @@ export interface WorkerConfig {
   jiraWebhookSecret: string | undefined;
   backfillAdminToken: string | undefined;
   enableJiraWriteback: boolean;
+  webhookCoalesceEnabled: boolean;
   defaultAllowedProjects: string[];
   defaultAllowedGroups: string[];
   embeddingModel: string;
@@ -70,6 +72,7 @@ const COMMENT_SAFE_KEYS = new Set([
   'JIRA_PROJECTS',
   'JIRA_POLL_INTERVAL_MS',
   'ENABLE_JIRA_WRITEBACK',
+  'WEBHOOK_COALESCE_ENABLED',
   'EMBEDDING_MODEL',
   'EMBEDDING_DIM',
   'USE_DETERMINISTIC_EMBEDDER',
@@ -136,6 +139,7 @@ export function loadWorkerConfig(env: NodeJS.ProcessEnv = process.env): WorkerCo
     jiraWebhookSecret: parsed.JIRA_WEBHOOK_SECRET,
     backfillAdminToken: parsed.BACKFILL_ADMIN_TOKEN,
     enableJiraWriteback: parsed.ENABLE_JIRA_WRITEBACK,
+    webhookCoalesceEnabled: parsed.WEBHOOK_COALESCE_ENABLED,
     defaultAllowedProjects,
     defaultAllowedGroups: parseCsv(parsed.ALLOWED_GROUPS),
     embeddingModel: parsed.EMBEDDING_MODEL,

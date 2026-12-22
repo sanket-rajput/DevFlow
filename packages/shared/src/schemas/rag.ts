@@ -33,6 +33,8 @@ export const CitationSchema = z.object({
   source_id: z.string().min(1),
   updated_at: IsoTimestampSchema,
   label: z.string().min(1),
+  stale_memory_count: z.number().int().min(0).optional(),
+  last_synced_at: IsoTimestampSchema.optional(),
 });
 
 export const RagQueryRequestSchema = z.object({

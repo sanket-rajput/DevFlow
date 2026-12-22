@@ -12,6 +12,16 @@ export interface EncryptedBlob {
   tag: Buffer;
 }
 
+export interface KeyringEntry {
+  kid: string;
+  key: Buffer;
+}
+
+export interface EncryptionKeyring {
+  current: KeyringEntry;
+  previous?: KeyringEntry;
+}
+
 /**
  * Parses a 32-byte encryption key encoded as either 64-character hex or standard base64.
  */
@@ -27,6 +37,45 @@ export function parseEncryptionKey(rawKey: string): Buffer {
   throw new Error(
     'CREDENTIAL_ENCRYPTION_KEY must decode to exactly 32 bytes (64 hex chars or 32-byte base64).',
   );
+}
+
+/**
+ * Decrypts using the record's tagged key version first, then falls back to the alternate
+ * keyring entry so zero-downtime AES-256-GCM rotation never locks out active tenants.
+ */
+export function decryptWithKeyring(
+  ciphertext: Buffer,
+  iv: Buffer,
+  tag: Buffer,
+  keyring: EncryptionKeyring,
+  keyVersion?: string,
+): { plaintext: string; usedKid: string; needsRotation: boolean } {
+  const candidates: KeyringEntry[] = [];
+  if (keyVersion && keyring.previous && keyring.previous.kid === keyVersion) {
+    candidates.push(keyring.previous, keyring.current);
+  } else {
+    candidates.push(keyring.current);
+    if (keyring.previous) {
+      candidates.push(keyring.previous);
+    }
+  }
+
+  let lastErr: unknown;
+  for (const entry of candidates) {
+    try {
+      const plaintext = decryptSecret(ciphertext, iv, tag, entry.key);
+      return {
+        plaintext,
+        usedKid: entry.kid,
+        needsRotation: entry.kid !== keyring.current.kid,
+      };
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr instanceof Error
+    ? lastErr
+    : new Error('Failed to decrypt secret with configured keyring.');
 }
 
 /**

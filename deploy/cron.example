@@ -1,0 +1,12 @@
+# DevFlow EC2 Crontab Example
+# Install on EC2 via: crontab -e
+# Logs are rotated via Docker json-file (max-size 10m, max-file 3) and simple append files below.
+
+# Daily pg_dump backup of self-hosted pgvector at 03:15 UTC (7-day retention)
+15 3 * * * RETENTION_DAYS=7 BACKUP_DIR=/opt/devflow/backups /opt/devflow/deploy/backup-pg.sh >> /opt/devflow/backups/backup.log 2>&1
+
+# Healthcheck every 5 minutes (checks /mcp/health, /api/worker/health, disk > 80%, RAM & swap pressure)
+*/5 * * * * DEVFLOW_BASE_URL=https://devflow.project7.me /opt/devflow/deploy/healthcheck.sh >> /tmp/devflow-health.log 2>&1 || logger -t devflow-health "DEGRADED"
+
+# Weekly cleanup of dangling Docker images and stopped containers (Sunday 04:00 UTC)
+0 4 * * 0 docker image prune -f >> /tmp/devflow-docker-prune.log 2>&1

@@ -4,6 +4,7 @@ import type { OAuthStore } from '@devflow/shared';
 import { z } from 'zod';
 import { deriveTenantKey } from '../byok.js';
 import type { McpServerConfig } from '../config.js';
+import { InMemorySlidingWindowLimiter } from '../transports/rateLimiter.js';
 import { fetchClientMetadataDocument, isAllowedRedirectUri } from './cimd.js';
 import { renderConsentPage } from './consentPage.js';
 import { generateOpaqueToken, hashToken, verifyPkceS256 } from './crypto.js';
@@ -30,23 +31,11 @@ const RegisterRequestSchema = z.object({
   token_endpoint_auth_method: z.enum(['none', 'client_secret_post']).optional(),
 });
 
-class SimpleIpRateLimiter {
-  private readonly hits = new Map<string, number[]>();
-  private readonly windowMs = 60_000;
-
-  constructor(private readonly maxPerMinute: number) {}
-
-  allow(ip: string): boolean {
-    const now = Date.now();
-    const recent = (this.hits.get(ip) ?? []).filter((ts) => ts > now - this.windowMs);
-    if (recent.length >= this.maxPerMinute) {
-      this.hits.set(ip, recent);
-      return false;
-    }
-    recent.push(now);
-    this.hits.set(ip, recent);
-    return true;
-  }
+function getClientIp(req: IncomingMessage): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  return typeof forwarded === 'string'
+    ? (forwarded.split(',')[0]?.trim() ?? 'unknown')
+    : (req.socket.remoteAddress ?? 'unknown');
 }
 
 export interface OAuthHandlerDeps {
@@ -142,7 +131,9 @@ function normalizeScope(rawScope: string | undefined): string {
 export function createOAuthRouter(deps: OAuthHandlerDeps) {
   const { config, store, vault } = deps;
   const fetchFn = deps.fetchFn ?? fetch;
-  const registerLimiter = new SimpleIpRateLimiter(config.oauthRegisterRateLimitPerMin);
+  const registerLimiter = new InMemorySlidingWindowLimiter(config.oauthRegisterRateLimitPerMin);
+  const authorizeLimiter = new InMemorySlidingWindowLimiter(config.oauthAuthorizeRateLimitPerMin);
+  const tokenLimiter = new InMemorySlidingWindowLimiter(config.oauthTokenRateLimitPerMin);
   const pendingRequests = new Map<string, PendingAuthRequest>();
 
   const issuer = config.publicBaseUrl.replace(/\/+$/, '');
@@ -260,16 +251,17 @@ export function createOAuthRouter(deps: OAuthHandlerDeps) {
 
     // 3. Dynamic Client Registration (DCR)
     if (method === 'POST' && path === '/oauth/register') {
-      const forwarded = req.headers['x-forwarded-for'];
-      const clientIp =
-        typeof forwarded === 'string'
-          ? (forwarded.split(',')[0]?.trim() ?? 'unknown')
-          : (req.socket.remoteAddress ?? 'unknown');
-      if (!registerLimiter.allow(clientIp)) {
-        sendJson(res, 429, {
-          error: 'rate_limit_exceeded',
-          error_description: 'Too many client registration requests.',
-        });
+      const regRate = registerLimiter.allow(getClientIp(req));
+      if (!regRate.allowed) {
+        sendJson(
+          res,
+          429,
+          {
+            error: 'rate_limit_exceeded',
+            error_description: 'Too many client registration requests.',
+          },
+          { 'Retry-After': String(regRate.retryAfterSec) },
+        );
         return true;
       }
 
@@ -328,6 +320,20 @@ export function createOAuthRouter(deps: OAuthHandlerDeps) {
 
     // 4. Authorization Endpoint (GET /oauth/authorize)
     if (method === 'GET' && path === '/oauth/authorize') {
+      const authRate = authorizeLimiter.allow(getClientIp(req));
+      if (!authRate.allowed) {
+        sendJson(
+          res,
+          429,
+          {
+            error: 'rate_limit_exceeded',
+            error_description: 'Too many authorization requests.',
+          },
+          { 'Retry-After': String(authRate.retryAfterSec) },
+        );
+        return true;
+      }
+
       const clientId = url.searchParams.get('client_id') ?? '';
       const redirectUri = url.searchParams.get('redirect_uri') ?? '';
       const responseType = url.searchParams.get('response_type') ?? '';
@@ -336,6 +342,14 @@ export function createOAuthRouter(deps: OAuthHandlerDeps) {
       const state = url.searchParams.get('state') ?? '';
       const resource = url.searchParams.get('resource') || canonicalResource;
       const scope = normalizeScope(url.searchParams.get('scope') ?? undefined);
+
+      if (resource !== canonicalResource) {
+        sendJson(res, 400, {
+          error: 'invalid_target',
+          error_description: `Requested resource must match canonical MCP endpoint ${canonicalResource}.`,
+        });
+        return true;
+      }
 
       if (!clientId || !redirectUri) {
         sendJson(res, 400, {
@@ -575,6 +589,20 @@ export function createOAuthRouter(deps: OAuthHandlerDeps) {
 
     // 7. Token Endpoint (authorization_code + refresh_token rotation)
     if (method === 'POST' && path === '/oauth/token') {
+      const tokRate = tokenLimiter.allow(getClientIp(req));
+      if (!tokRate.allowed) {
+        sendJson(
+          res,
+          429,
+          {
+            error: 'rate_limit_exceeded',
+            error_description: 'Too many token requests.',
+          },
+          { 'Retry-After': String(tokRate.retryAfterSec) },
+        );
+        return true;
+      }
+
       const contentType = String(req.headers['content-type'] ?? '');
       const form = parseFormOrJson(contentType, await readBodyText(req));
       const grantType = form['grant_type'] ?? '';

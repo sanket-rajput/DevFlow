@@ -22,6 +22,7 @@ export interface JiraConnectionRecord {
   credential_tag: Buffer;
   allowed_projects: string[];
   token_expires_at: string | null;
+  key_version?: string;
   created_at: string;
   updated_at: string;
 }
@@ -58,6 +59,10 @@ export interface OAuthStore {
     conn: Omit<JiraConnectionRecord, 'created_at' | 'updated_at'>,
   ): Promise<void>;
   getJiraConnection(tenantKey: string): Promise<JiraConnectionRecord | null>;
+  listJiraConnectionsByKeyVersion?(
+    keyVersion: string,
+    limit: number,
+  ): Promise<JiraConnectionRecord[]>;
 
   saveAuthCode(code: Omit<OAuthAuthCodeRecord, 'used_at'>): Promise<void>;
   consumeAuthCode(codeHash: string): Promise<OAuthAuthCodeRecord | null>;
@@ -109,6 +114,7 @@ export class InMemoryOAuthStore implements OAuthStore {
       credential_iv: Buffer.from(conn.credential_iv),
       credential_tag: Buffer.from(conn.credential_tag),
       allowed_projects: [...conn.allowed_projects],
+      key_version: conn.key_version ?? 'v1',
       created_at: existing?.created_at ?? now,
       updated_at: now,
     });
@@ -125,7 +131,31 @@ export class InMemoryOAuthStore implements OAuthStore {
       credential_iv: Buffer.from(row.credential_iv),
       credential_tag: Buffer.from(row.credential_tag),
       allowed_projects: [...row.allowed_projects],
+      key_version: row.key_version ?? 'v1',
     };
+  }
+
+  async listJiraConnectionsByKeyVersion(
+    keyVersion: string,
+    limit: number,
+  ): Promise<JiraConnectionRecord[]> {
+    const out: JiraConnectionRecord[] = [];
+    for (const row of this.connections.values()) {
+      if ((row.key_version ?? 'v1') === keyVersion) {
+        out.push({
+          ...row,
+          encrypted_credentials: Buffer.from(row.encrypted_credentials),
+          credential_iv: Buffer.from(row.credential_iv),
+          credential_tag: Buffer.from(row.credential_tag),
+          allowed_projects: [...row.allowed_projects],
+          key_version: row.key_version ?? 'v1',
+        });
+        if (out.length >= limit) {
+          break;
+        }
+      }
+    }
+    return out;
   }
 
   async saveAuthCode(code: Omit<OAuthAuthCodeRecord, 'used_at'>): Promise<void> {
@@ -236,9 +266,10 @@ export class PostgresOAuthStore implements OAuthStore {
       `
       INSERT INTO jira_connections (
         tenant_key, auth_method, jira_base_url, jira_cloud_id, jira_account_email,
-        encrypted_credentials, credential_iv, credential_tag, allowed_projects, token_expires_at, updated_at
+        encrypted_credentials, credential_iv, credential_tag, allowed_projects,
+        token_expires_at, key_version, updated_at
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::timestamptz, NOW())
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::timestamptz, $11, NOW())
       ON CONFLICT (tenant_key) DO UPDATE SET
         auth_method = EXCLUDED.auth_method,
         jira_base_url = EXCLUDED.jira_base_url,
@@ -249,6 +280,7 @@ export class PostgresOAuthStore implements OAuthStore {
         credential_tag = EXCLUDED.credential_tag,
         allowed_projects = EXCLUDED.allowed_projects,
         token_expires_at = EXCLUDED.token_expires_at,
+        key_version = EXCLUDED.key_version,
         updated_at = NOW()
       `,
       [
@@ -262,6 +294,7 @@ export class PostgresOAuthStore implements OAuthStore {
         conn.credential_tag,
         JSON.stringify(conn.allowed_projects),
         conn.token_expires_at,
+        conn.key_version ?? 'v1',
       ],
     );
   }
@@ -278,6 +311,7 @@ export class PostgresOAuthStore implements OAuthStore {
       credential_tag: Buffer;
       allowed_projects: string[];
       token_expires_at: Date | string | null;
+      key_version: string;
       created_at: Date | string;
       updated_at: Date | string;
     }>(
@@ -285,7 +319,7 @@ export class PostgresOAuthStore implements OAuthStore {
       SELECT
         tenant_key, auth_method, jira_base_url, jira_cloud_id, jira_account_email,
         encrypted_credentials, credential_iv, credential_tag, allowed_projects,
-        token_expires_at, created_at, updated_at
+        token_expires_at, key_version, created_at, updated_at
       FROM jira_connections
       WHERE tenant_key = $1
       `,
@@ -299,9 +333,51 @@ export class PostgresOAuthStore implements OAuthStore {
       ...row,
       allowed_projects: Array.isArray(row.allowed_projects) ? row.allowed_projects : [],
       token_expires_at: toIso(row.token_expires_at),
+      key_version: row.key_version ?? 'v1',
       created_at: toIso(row.created_at) ?? new Date().toISOString(),
       updated_at: toIso(row.updated_at) ?? new Date().toISOString(),
     };
+  }
+
+  async listJiraConnectionsByKeyVersion(
+    keyVersion: string,
+    limit: number,
+  ): Promise<JiraConnectionRecord[]> {
+    const result = await this.pool.query<{
+      tenant_key: string;
+      auth_method: 'atlassian_3lo' | 'byok_vault';
+      jira_base_url: string;
+      jira_cloud_id: string | null;
+      jira_account_email: string | null;
+      encrypted_credentials: Buffer;
+      credential_iv: Buffer;
+      credential_tag: Buffer;
+      allowed_projects: string[];
+      token_expires_at: Date | string | null;
+      key_version: string;
+      created_at: Date | string;
+      updated_at: Date | string;
+    }>(
+      `
+      SELECT
+        tenant_key, auth_method, jira_base_url, jira_cloud_id, jira_account_email,
+        encrypted_credentials, credential_iv, credential_tag, allowed_projects,
+        token_expires_at, key_version, created_at, updated_at
+      FROM jira_connections
+      WHERE key_version = $1
+      ORDER BY updated_at ASC
+      LIMIT $2
+      `,
+      [keyVersion, Math.max(1, Math.trunc(limit))],
+    );
+    return result.rows.map((row) => ({
+      ...row,
+      allowed_projects: Array.isArray(row.allowed_projects) ? row.allowed_projects : [],
+      token_expires_at: toIso(row.token_expires_at),
+      key_version: row.key_version ?? 'v1',
+      created_at: toIso(row.created_at) ?? new Date().toISOString(),
+      updated_at: toIso(row.updated_at) ?? new Date().toISOString(),
+    }));
   }
 
   async saveAuthCode(code: Omit<OAuthAuthCodeRecord, 'used_at'>): Promise<void> {
