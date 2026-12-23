@@ -67,6 +67,7 @@ function findChapterIndex(timeSec: number): number {
 }
 
 export function ExplainerSection() {
+  const sectionRef = useRef<HTMLElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const loadedChapterRef = useRef<number>(-1);
@@ -139,6 +140,26 @@ export function ExplainerSection() {
     };
   }, []);
 
+  // Pause both video and voiceover in place when the section scrolls out of view.
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry && !entry.isIntersecting) {
+          audioRef.current?.pause();
+          videoRef.current?.pause();
+        }
+      },
+      { threshold: 0.1 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   function seekTo(idx: number) {
     const chapter = CHAPTERS[idx];
     if (!chapter) {
@@ -195,7 +216,7 @@ export function ExplainerSection() {
   }
 
   return (
-    <section id="tour" className="section">
+    <section ref={sectionRef} id="tour" className="section">
       <div className="container">
         <div className="section-header">
           <div>
