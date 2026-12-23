@@ -118,7 +118,7 @@ export function ConnectWidget() {
       <div className="container">
         <div className="section-header">
           <div>
-            <span className="section-coord">04 // CONNECT</span>
+            <span className="section-coord">05 // CONNECT</span>
             <h2 className="section-title">Connect your AI tool via OAuth 2.1</h2>
             <p className="section-desc">
               Automatic RFC 9728 and RFC 8414 discovery with DCR and CIMD support. No manual client

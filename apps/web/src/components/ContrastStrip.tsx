@@ -12,7 +12,7 @@ export function ContrastStrip() {
       <div className="container">
         <div className="section-header">
           <div>
-            <span className="section-coord">01 // WHY A GATE</span>
+            <span className="section-coord">02 // WHY A GATE</span>
             <h2 className="section-title">What changes before your agent writes code</h2>
             <p className="section-desc">
               Raw Jira descriptions hide blockers and prompt injection. DevFlow separates untrusted

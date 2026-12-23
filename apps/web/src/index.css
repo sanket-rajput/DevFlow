@@ -1749,6 +1749,139 @@ pre {
   white-space: nowrap;
 }
 
+/* Product Explainer Video Shell */
+.video-shell {
+  border: 1.5px solid var(--silver-line);
+  border-radius: var(--r-panel);
+  overflow: hidden;
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+}
+
+.video-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  background: var(--silver-grad);
+  border-bottom: 1px solid var(--silver-line);
+}
+
+.video-chapters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.video-ch-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--silver-ink);
+  opacity: 0.78;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: var(--r-chip);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    opacity var(--fast) var(--ease),
+    background-color var(--fast) var(--ease),
+    transform var(--fast) var(--spring);
+}
+
+.video-ch-btn:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.42);
+}
+
+.video-ch-btn[aria-selected='true'] {
+  opacity: 1;
+  background: var(--lime-pattern);
+  color: var(--lime-ink);
+  border-color: var(--lime-line);
+}
+
+.video-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--void);
+}
+
+.video-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.video-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.video-toggle {
+  border: 1px solid var(--silver-line);
+  background: var(--panel);
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--fast) var(--ease),
+    color var(--fast) var(--ease),
+    transform var(--fast) var(--spring);
+}
+
+.video-toggle:hover {
+  transform: translateY(-1px);
+}
+
+.video-toggle.is-on {
+  background: var(--lime-pattern);
+  border-color: var(--lime-line);
+  color: var(--lime-ink);
+}
+
+.video-caption-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.video-caption-ch {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--silver-ink);
+  background: var(--silver-grad);
+  border: 1px solid var(--silver-line);
+  border-radius: var(--r-pill);
+  padding: 2px 9px;
+  white-space: nowrap;
+  flex: none;
+}
+
+.video-caption-text {
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
 /* Interactive Spotlight Card Base */
 .spot-card {
   position: relative;

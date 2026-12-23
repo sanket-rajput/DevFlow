@@ -29,7 +29,7 @@ export function HowItWorks() {
       <div className="container">
         <div className="section-header">
           <div>
-            <span className="section-coord">03 // FLOW</span>
+            <span className="section-coord">04 // FLOW</span>
             <h2 className="section-title">How the gate works</h2>
             <p className="section-desc">
               Progressive context loading keeps token budgets small and prevents edits on blocked or

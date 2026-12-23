@@ -62,7 +62,7 @@ export function ReadinessSandbox() {
       <div className="container">
         <div className="section-header">
           <div>
-            <span className="section-coord">02 // INSPECT</span>
+            <span className="section-coord">03 // INSPECT</span>
             <h2 className="section-title">Inspect what your agent actually receives</h2>
             <p className="section-desc">
               Switch between three real shapes from project KAN to compare the sanitized Jira input

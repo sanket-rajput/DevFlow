@@ -6,7 +6,7 @@ export function FaqSection() {
       <div className="container">
         <div className="section-header">
           <div>
-            <span className="section-coord">06 // FAQ</span>
+            <span className="section-coord">07 // FAQ</span>
             <h2 className="section-title">Common questions</h2>
             <p className="section-desc">
               Direct answers backed by the current server configuration and migrations.

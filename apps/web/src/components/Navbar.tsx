@@ -6,6 +6,7 @@ import { ArrowUpRightIcon, CloseIcon, DevFlowMark, MenuIcon, MoonIcon, SunIcon }
 type HealthState = 'CHECKING' | 'LIVE' | 'OFFLINE';
 
 const SECTION_LINKS = [
+  { id: 'tour', label: 'Tour', href: '#tour' },
   { id: 'demo', label: 'Demo', href: '#demo' },
   { id: 'how', label: 'Flow', href: '#how' },
   { id: 'connect', label: 'Connect', href: '#connect' },
@@ -144,9 +145,6 @@ export function Navbar() {
                   {link.label}
                 </a>
               ))}
-              <a href="/dashboard" className="nav-link">
-                Dashboard
-              </a>
               <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="nav-link">
                 GitHub
                 <ArrowUpRightIcon />
@@ -191,10 +189,6 @@ export function Navbar() {
               <span>{link.label}</span>
             </a>
           ))}
-          <a href="/dashboard" onClick={() => setMenuOpen(false)}>
-            <span>Dashboard</span>
-            <ArrowUpRightIcon />
-          </a>
           <a href={GITHUB_URL} target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>
             <span>GitHub</span>
             <ArrowUpRightIcon />

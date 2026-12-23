@@ -22,8 +22,8 @@ export function Footer() {
           <a href="/mcp/health" className="footer-link">
             /mcp/health
           </a>
-          <a href="/dashboard" className="footer-link">
-            /dashboard
+          <a href="#tour" className="footer-link">
+            product-tour
           </a>
           <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="footer-link">
             GitHub

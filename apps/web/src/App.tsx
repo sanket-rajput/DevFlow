@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { ConnectWidget } from './components/ConnectWidget.js';
 import { ContrastStrip } from './components/ContrastStrip.js';
+import { ExplainerSection } from './components/ExplainerSection.js';
 import { FaqSection } from './components/FaqSection.js';
 import { Footer } from './components/Footer.js';
 import { Hero } from './components/Hero.js';
@@ -63,6 +64,9 @@ export function App() {
       <main>
         <Hero />
         <ToolMarquee />
+        <Reveal>
+          <ExplainerSection />
+        </Reveal>
         <Reveal>
           <ContrastStrip />
         </Reveal>

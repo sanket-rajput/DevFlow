@@ -24,7 +24,7 @@ export function SecurityGrid() {
       <div className="container">
         <div className="section-header">
           <div>
-            <span className="section-coord">05 // PROOF</span>
+            <span className="section-coord">06 // PROOF</span>
             <h2 className="section-title">Security controls you can inspect</h2>
             <p className="section-desc">
               Every claim links straight to the source file enforcing it. Write back stays disabled
