@@ -208,6 +208,10 @@ export class JiraCredentialVault {
   /**
    * Batched dry-run or live re-encryption from `sourceKeyVersion` to `keyring.current.kid`.
    * Zero-downtime safe: active tenants continue decrypting via keyring fallback during rollout.
+   * Per-row atomic: each row gets a fresh 96-bit random IV and 128-bit GCM auth tag. If a row
+   * fails decryption or update, that row remains untouched on `sourceKeyVersion`, is recorded
+   * in `failedTenants`, and is skipped on subsequent passes so the batch loop always terminates.
+   * Note: this is per-row atomic rather than a single multi-row DB transaction.
    */
   async reencryptConnections(options: {
     sourceKeyVersion?: string;
@@ -237,13 +241,19 @@ export class JiraCredentialVault {
       return summary;
     }
 
+    const attemptedTenants = new Set<string>();
+
     while (true) {
       const batch = await this.store.listJiraConnectionsByKeyVersion(sourceKeyVersion, batchSize);
-      if (batch.length === 0) {
+      const pending = batch.filter((record) => !attemptedTenants.has(record.tenant_key));
+      if (pending.length === 0) {
         break;
       }
 
-      for (const record of batch) {
+      let passReencrypted = 0;
+
+      for (const record of pending) {
+        attemptedTenants.add(record.tenant_key);
         summary.scanned += 1;
         try {
           const { plaintext } = decryptWithKeyring(
@@ -270,13 +280,14 @@ export class JiraCredentialVault {
             });
           }
           summary.reencrypted += 1;
+          passReencrypted += 1;
         } catch {
           summary.failed += 1;
           summary.failedTenants.push(record.tenant_key);
         }
       }
 
-      if (dryRun || batch.length < batchSize || summary.failed === batch.length) {
+      if (dryRun || batch.length < batchSize || passReencrypted === 0) {
         break;
       }
     }

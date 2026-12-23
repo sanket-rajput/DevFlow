@@ -119,6 +119,53 @@ describe('Hardening: Zero-downtime AES-256-GCM key rotation', () => {
     expect(dec.needsRotation).toBe(true);
     expect(dec.usedKid).toBe('v1');
   });
+
+  it('keeps corrupt rows untouched on sourceKeyVersion and terminates cleanly without looping', async () => {
+    const keyV1 = parseEncryptionKey(KEY_V1_HEX);
+    const keyV2 = parseEncryptionKey(KEY_V2_HEX);
+    const store = new InMemoryOAuthStore();
+
+    const vaultV1 = new JiraCredentialVault(store, { current: { kid: 'v1', key: keyV1 } });
+    await vaultV1.saveByokConnection({
+      tenantKey: 'tenant:good',
+      jiraBaseUrl: 'https://good.atlassian.net',
+      email: 'ok@acme.example',
+      apiToken: 'GOOD_TOKEN',
+      allowedProjects: ['DEV'],
+    });
+    // Insert an undecryptable row with tampered GCM auth tag under v1
+    const badBlob = encryptSecret('bad', randomBytes(32));
+    await store.upsertJiraConnection({
+      tenant_key: 'tenant:corrupt',
+      auth_method: 'byok_vault',
+      jira_base_url: 'https://bad.atlassian.net',
+      jira_cloud_id: null,
+      jira_account_email: 'bad@acme.example',
+      encrypted_credentials: badBlob.ciphertext,
+      credential_iv: badBlob.iv,
+      credential_tag: badBlob.tag,
+      allowed_projects: ['DEV'],
+      token_expires_at: null,
+      key_version: 'v1',
+    });
+
+    const vaultV2 = new JiraCredentialVault(store, {
+      current: { kid: 'v2', key: keyV2 },
+      previous: { kid: 'v1', key: keyV1 },
+    });
+
+    const summary = await vaultV2.reencryptConnections({
+      sourceKeyVersion: 'v1',
+      batchSize: 10,
+      dryRun: false,
+    });
+    expect(summary.scanned).toBe(2);
+    expect(summary.reencrypted).toBe(1);
+    expect(summary.failed).toBe(1);
+    expect(summary.failedTenants).toEqual(['tenant:corrupt']);
+    expect((await store.getJiraConnection('tenant:good'))?.key_version).toBe('v2');
+    expect((await store.getJiraConnection('tenant:corrupt'))?.key_version).toBe('v1');
+  });
 });
 
 describe('Hardening: Strict audience binding, SSE limits, tiered quotas & legacy scopes', () => {
@@ -270,6 +317,39 @@ describe('Hardening: Strict audience binding, SSE limits, tiered quotas & legacy
     expect(res.headers.get('www-authenticate')).toContain('error="insufficient_scope"');
   });
 
+  it('hard-disables MCP_BEARER_TOKEN when ALLOW_LEGACY_BEARER=false', async () => {
+    const repo = new InMemoryRepository();
+    await repo.upsertProject({ project_key: 'DEV', name: 'DevFlow' });
+    const oauthStore = new InMemoryOAuthStore();
+    const vault = new JiraCredentialVault(oauthStore, {
+      current: { kid: 'v2', key: parseEncryptionKey(KEY_V2_HEX) },
+    });
+    const server = createMcpHttpServer({
+      config: createBaseConfig({ ALLOW_LEGACY_BEARER: 'false' }),
+      repo,
+      embedder: new LocalHashQueryEmbedder(384),
+      oauthStore,
+      vault,
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    servers.push(server);
+
+    const res = await fetch(`http://127.0.0.1:${port}/mcp`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${LEGACY_BEARER}`,
+        'X-Jira-Base-Url': 'https://acme.atlassian.net',
+        'X-Jira-Email': 'a@acme.example',
+        'X-Jira-Api-Token': 'tok',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    });
+    expect(res.status).toBe(401);
+    expect(res.headers.get('www-authenticate')).toContain('resource_metadata=');
+  });
+
   it('enforces separate rate-limit buckets for expensive tools and auth endpoints', async () => {
     const { baseUrl } = await bootServer();
     const validToken = issueAccessToken({
@@ -299,11 +379,18 @@ describe('Hardening: Strict audience binding, SSE limits, tiered quotas & legacy
         }),
       });
 
-    expect((await callSeed()).status).toBe(200);
+    const first = await callSeed();
+    expect(first.status).toBe(200);
+    expect(first.headers.get('x-ratelimit-limit')).toBe('60');
+    expect(first.headers.get('x-ratelimit-remaining')).toBe('59');
+    expect(first.headers.get('x-ratelimit-reset')).toBeTruthy();
     expect((await callSeed()).status).toBe(200);
     const third = await callSeed();
     expect(third.status).toBe(429);
     expect(third.headers.get('retry-after')).toBeTruthy();
+    expect(third.headers.get('x-ratelimit-limit')).toBe('2');
+    expect(third.headers.get('x-ratelimit-remaining')).toBe('0');
+    expect(third.headers.get('x-ratelimit-reset')).toBeTruthy();
     const body = (await third.json()) as { bucket: string };
     expect(body.bucket).toBe('expensive_tools');
 

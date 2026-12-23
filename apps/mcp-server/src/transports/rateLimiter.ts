@@ -1,6 +1,9 @@
 export interface RateLimitDecision {
   allowed: boolean;
   retryAfterSec: number;
+  limit: number;
+  remaining: number;
+  resetSec: number;
 }
 
 /**
@@ -38,14 +41,20 @@ export class InMemorySlidingWindowLimiter implements RateLimitStore {
     if (recent.length >= this.maxPerWindow) {
       const oldest = recent[0] ?? now;
       const baseRetry = Math.max(1, Math.ceil((oldest + this.windowMs - now) / 1000));
+      const resetSec = Math.ceil((oldest + this.windowMs) / 1000);
       this.buckets.set(key, recent);
       return {
         allowed: false,
         retryAfterSec: this.jitterEnabled ? addJitter(baseRetry) : baseRetry,
+        limit: this.maxPerWindow,
+        remaining: 0,
+        resetSec,
       };
     }
 
     recent.push(now);
+    const oldest = recent[0] ?? now;
+    const resetSec = Math.ceil((oldest + this.windowMs) / 1000);
     this.buckets.set(key, recent);
     if (this.buckets.size > 10_000) {
       for (const [k, list] of this.buckets.entries()) {
@@ -54,7 +63,13 @@ export class InMemorySlidingWindowLimiter implements RateLimitStore {
         }
       }
     }
-    return { allowed: true, retryAfterSec: 0 };
+    return {
+      allowed: true,
+      retryAfterSec: 0,
+      limit: this.maxPerWindow,
+      remaining: Math.max(0, this.maxPerWindow - recent.length),
+      resetSec,
+    };
   }
 }
 

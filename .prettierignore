@@ -5,6 +5,7 @@ package-lock.json
 DEVFLOW_PROJECT.md
 AGENTS.md
 GEMINI.md
+.agents
 .env
 .env.*
 !.env.example

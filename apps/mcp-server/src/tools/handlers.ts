@@ -1,5 +1,6 @@
 import {
   type AclScope,
+  type Citation,
   type DevFlowRepository,
   type FrontierSummary,
   type GraphNeighbor,
@@ -496,7 +497,9 @@ export async function handleQueryJiraRag(
   }
 
   const { kept, truncated } = applyChunkBudget(response.chunks, ctx.maxContextChars);
-  const keptSourceKeys = new Set(kept.map((c) => `${c.issue_key}|${c.section}|${c.source_id}`));
+  const keptSourceKeys = new Set(
+    kept.map((c: RagChunk) => `${c.issue_key}|${c.section}|${c.source_id}`),
+  );
   const uniqueIssues = new Map<string, { contentHash: string; updatedAt: string }>();
   for (const chunk of kept) {
     if (!uniqueIssues.has(chunk.issue_key)) {
@@ -516,7 +519,7 @@ export async function handleQueryJiraRag(
   );
 
   const citations = response.citations
-    .filter((c) => keptSourceKeys.has(`${c.issue_key}|${c.section}|${c.source_id}`))
+    .filter((c: Citation) => keptSourceKeys.has(`${c.issue_key}|${c.section}|${c.source_id}`))
     .map((citation) => {
       const frontier = frontierByIssue.get(citation.issue_key);
       return {

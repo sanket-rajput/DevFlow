@@ -249,6 +249,29 @@ export function createMcpHttpServer(params: CreateMcpHttpServerParams) {
     }
 
     if (!authMode) {
+      if (!config.allowLegacyBearer) {
+        const body = JSON.stringify({
+          error: 'unauthorized',
+          error_description:
+            'Legacy MCP_BEARER_TOKEN auth is disabled (ALLOW_LEGACY_BEARER=false). Authenticate via OAuth 2.1.',
+        });
+        res.writeHead(401, {
+          'Content-Type': 'application/json',
+          'WWW-Authenticate': challengeHeader,
+          'Content-Length': Buffer.byteLength(body),
+          'X-Request-Id': requestId,
+        });
+        res.end(body);
+        logger.warn('mcp_legacy_bearer_disabled', {
+          request_id: requestId,
+          transport: 'http',
+          path: url.pathname,
+          status: 401,
+          latency_ms: Date.now() - startedAt,
+        });
+        return;
+      }
+
       const requiresLegacyAuth = Boolean(
         oauthRouter || config.bearerToken || config.tokenScopes.size > 0,
       );
@@ -320,11 +343,17 @@ export function createMcpHttpServer(params: CreateMcpHttpServerParams) {
 
     const rateKey = tenantKey ? `${tokenId}:${tenantKey}` : tokenId;
     const rate = baselineLimiter.allow(rateKey);
+    res.setHeader('X-RateLimit-Limit', String(rate.limit));
+    res.setHeader('X-RateLimit-Remaining', String(rate.remaining));
+    res.setHeader('X-RateLimit-Reset', String(rate.resetSec));
     if (!rate.allowed) {
       const body = JSON.stringify({ error: 'Rate limit exceeded.', bucket: 'baseline' });
       res.writeHead(429, {
         'Content-Type': 'application/json',
         'Retry-After': String(rate.retryAfterSec),
+        'X-RateLimit-Limit': String(rate.limit),
+        'X-RateLimit-Remaining': '0',
+        'X-RateLimit-Reset': String(rate.resetSec),
         'Content-Length': Buffer.byteLength(body),
         'X-Request-Id': requestId,
       });
@@ -341,6 +370,9 @@ export function createMcpHttpServer(params: CreateMcpHttpServerParams) {
         res.writeHead(429, {
           'Content-Type': 'application/json',
           'Retry-After': String(sseRate.retryAfterSec),
+          'X-RateLimit-Limit': String(sseRate.limit),
+          'X-RateLimit-Remaining': '0',
+          'X-RateLimit-Reset': String(sseRate.resetSec),
           'Content-Length': Buffer.byteLength(body),
           'X-Request-Id': requestId,
         });
@@ -424,6 +456,9 @@ export function createMcpHttpServer(params: CreateMcpHttpServerParams) {
             res.writeHead(429, {
               'Content-Type': 'application/json',
               'Retry-After': String(toolRate.retryAfterSec),
+              'X-RateLimit-Limit': String(toolRate.limit),
+              'X-RateLimit-Remaining': '0',
+              'X-RateLimit-Reset': String(toolRate.resetSec),
               'Content-Length': Buffer.byteLength(body),
               'X-Request-Id': requestId,
             });

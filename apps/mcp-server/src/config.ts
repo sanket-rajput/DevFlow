@@ -34,6 +34,7 @@ const RawMcpEnvSchema = z.object({
   MCP_READ_CACHE_TTL_MS: z.coerce.number().int().min(0).max(300000).default(15000),
   MCP_MAX_CONTEXT_CHARS: z.coerce.number().int().min(500).max(50000).default(8000),
   LEGACY_BEARER_ALLOWED_SCOPES: z.string().default('jira:read'),
+  ALLOW_LEGACY_BEARER: BooleanStringSchema.default(true),
   BYOK_STRICT_MODE: BooleanStringSchema.default(false),
   OAUTH_ENABLED: BooleanStringSchema.default(false),
   PUBLIC_BASE_URL: z.string().url().default('https://devflow.project7.me'),
@@ -81,6 +82,7 @@ export interface McpServerConfig {
   readCacheTtlMs: number;
   maxContextChars: number;
   legacyBearerAllowedScopes: readonly string[];
+  allowLegacyBearer: boolean;
   byokStrictMode: boolean;
   oauthEnabled: boolean;
   publicBaseUrl: string;
@@ -124,6 +126,7 @@ const COMMENT_SAFE_KEYS = new Set([
   'MCP_READ_CACHE_TTL_MS',
   'MCP_MAX_CONTEXT_CHARS',
   'LEGACY_BEARER_ALLOWED_SCOPES',
+  'ALLOW_LEGACY_BEARER',
   'BYOK_STRICT_MODE',
   'OAUTH_ENABLED',
   'OAUTH_ACCESS_TOKEN_TTL_SEC',
@@ -165,6 +168,10 @@ export function loadMcpConfig(env: NodeJS.ProcessEnv = process.env): McpServerCo
     throw new Error('DATABASE_URL is required when USE_IN_MEMORY_DB is false.');
   }
 
+  if (!parsed.ALLOW_LEGACY_BEARER && !parsed.OAUTH_ENABLED) {
+    throw new Error('ALLOW_LEGACY_BEARER=false requires OAUTH_ENABLED=true.');
+  }
+
   if (parsed.OAUTH_ENABLED && parsed.NODE_ENV === 'production') {
     if (!parsed.OAUTH_JWT_SECRET) {
       throw new Error('OAUTH_JWT_SECRET is required in production when OAUTH_ENABLED=true.');
@@ -201,6 +208,7 @@ export function loadMcpConfig(env: NodeJS.ProcessEnv = process.env): McpServerCo
     readCacheTtlMs: parsed.MCP_READ_CACHE_TTL_MS,
     maxContextChars: parsed.MCP_MAX_CONTEXT_CHARS,
     legacyBearerAllowedScopes: parseCsvList(parsed.LEGACY_BEARER_ALLOWED_SCOPES),
+    allowLegacyBearer: parsed.ALLOW_LEGACY_BEARER,
     byokStrictMode: parsed.BYOK_STRICT_MODE,
     oauthEnabled: parsed.OAUTH_ENABLED,
     publicBaseUrl: parsed.PUBLIC_BASE_URL.replace(/\/+$/, ''),
