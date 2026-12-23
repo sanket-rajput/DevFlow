@@ -1,3 +1,4 @@
+import type { PointerEvent } from 'react';
 import { SECURITY_CELLS } from '../data/sandboxFixtures.js';
 import { ArrowUpRightIcon } from './Icons.js';
 
@@ -8,7 +9,13 @@ function signalStatClass(signal: 'iris' | 'ok' | 'quality' | 'coherence'): strin
   if (signal === 'quality') {
     return 'stat warn';
   }
-  return 'stat iris';
+  return 'stat accent';
+}
+
+function handleSpotlight(event: PointerEvent<HTMLElement>) {
+  const rect = event.currentTarget.getBoundingClientRect();
+  event.currentTarget.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+  event.currentTarget.style.setProperty('--my', `${event.clientY - rect.top}px`);
 }
 
 export function SecurityGrid() {
@@ -28,7 +35,11 @@ export function SecurityGrid() {
 
         <div className="security-ledger">
           {SECURITY_CELLS.map((cell) => (
-            <article key={cell.index} className="security-cell">
+            <article
+              key={cell.index}
+              className="security-cell spot-card"
+              onPointerMove={handleSpotlight}
+            >
               <div className="security-head">
                 <span className={signalStatClass(cell.signal)}>
                   <i aria-hidden="true" />

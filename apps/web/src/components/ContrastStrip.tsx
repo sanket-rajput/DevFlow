@@ -1,3 +1,11 @@
+import type { PointerEvent } from 'react';
+
+function handleSpotlight(event: PointerEvent<HTMLElement>) {
+  const rect = event.currentTarget.getBoundingClientRect();
+  event.currentTarget.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+  event.currentTarget.style.setProperty('--my', `${event.clientY - rect.top}px`);
+}
+
 export function ContrastStrip() {
   return (
     <section id="contrast" className="section">
@@ -15,7 +23,7 @@ export function ContrastStrip() {
         </div>
 
         <div className="contrast-grid">
-          <article className="contrast-pane is-before">
+          <article className="contrast-pane is-before spot-card" onPointerMove={handleSpotlight}>
             <div className="contrast-head">
               <h3 className="contrast-title">
                 Without DevFlow: <em>guesswork</em>
@@ -36,7 +44,7 @@ export function ContrastStrip() {
             </pre>
           </article>
 
-          <article className="contrast-pane is-after">
+          <article className="contrast-pane is-after spot-card" onPointerMove={handleSpotlight}>
             <div className="contrast-head">
               <h3 className="contrast-title">
                 With DevFlow: <em>verified</em>
@@ -51,7 +59,7 @@ export function ContrastStrip() {
               <code>
                 <span className="ct-ok">+</span> Wrapped text in &lt;untrusted_jira_text&gt;{'\n'}
                 <span className="ct-warn">!</span> Detected KAN-6 is_blocked_by KAN-7 (To Do){'\n'}
-                <span className="ct-iris">*</span> Verdict: BLOCKED / HALT_CODING{'\n'}
+                <span className="ct-accent">*</span> Verdict: BLOCKED / HALT_CODING{'\n'}
                 <span className="ct-ok">+</span> Cited [KAN-6 | summary_description | 2026-12-21]
               </code>
             </pre>

@@ -12,7 +12,7 @@ export function Hero() {
             <span>MCP SERVER · OAUTH 2.1 · SPEC 2026-07-28</span>
           </div>
           <h1 className="hero-title">
-            Stop letting AI code <span className="serif-accent">unfinished</span> Jira tickets.
+            Stop letting AI code <span className="lime-word">unfinished</span> Jira tickets.
           </h1>
           <p className="hero-sub">
             DevFlow is an MCP server that connects Claude, ChatGPT, Cursor, VS Code, and Claude Code

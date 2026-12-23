@@ -1,4 +1,4 @@
-import './dashboard-argus.css';
+import './dashboard.css';
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import {
   type MemoryReviewSnapshot,

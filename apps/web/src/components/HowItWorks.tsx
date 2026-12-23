@@ -49,7 +49,7 @@ export function HowItWorks() {
               <div className="hiw-num">{step.num}</div>
               <h3 className="hiw-title">{step.title}</h3>
               <p className="hiw-desc">{step.detail}</p>
-              <span className="chip chip-iris mono">{step.tool}</span>
+              <span className="chip chip-silver mono">{step.tool}</span>
             </div>
           ))}
         </div>

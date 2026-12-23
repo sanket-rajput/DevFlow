@@ -4,7 +4,7 @@ const STORAGE_KEY = 'devflow-theme';
 
 export function getInitialTheme(): ThemeMode {
   if (typeof window === 'undefined') {
-    return 'dark';
+    return 'light';
   }
   const attr = document.documentElement.getAttribute('data-theme');
   if (attr === 'light' || attr === 'dark') {
@@ -18,7 +18,7 @@ export function getInitialTheme(): ThemeMode {
   } catch {
     // Ignore storage access errors in private browsing.
   }
-  return 'dark';
+  return 'light';
 }
 
 export function applyTheme(theme: ThemeMode): void {

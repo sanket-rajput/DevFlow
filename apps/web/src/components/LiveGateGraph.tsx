@@ -174,8 +174,17 @@ export function LiveGateGraph() {
             return (
               <div key={step.id} className="gate-step-wrap">
                 {idx > 0 ? (
-                  <svg className="gate-connector" viewBox="0 0 24 18" aria-hidden="true">
-                    <line x1="12" y1="0" x2="12" y2="18" className={lineClass} />
+                  <svg className="gate-connector" viewBox="0 0 24 20" aria-hidden="true">
+                    <line x1="12" y1="0" x2="12" y2="20" className={lineClass} />
+                    {step.status !== 'skipped' ? (
+                      <circle
+                        cx="12"
+                        cy="0"
+                        r="3"
+                        className="gate-packet"
+                        style={{ animationDelay: `${idx * 0.28}s` }}
+                      />
+                    ) : null}
                   </svg>
                 ) : null}
 

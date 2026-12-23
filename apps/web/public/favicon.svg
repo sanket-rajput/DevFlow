@@ -1,6 +1,21 @@
-<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="32" height="32" rx="7" fill="#14b7afff" />
-  <rect x="7" y="7" width="3.5" height="18" fill="#bbbbffff" />
-  <path d="M13.5 8.5H17C21.694 8.5 25.5 11.858 25.5 16C25.5 20.142 21.694 23.5 17 23.5H13.5" stroke="#0B0B0C" stroke-width="3" stroke-linecap="square" />
-  <circle cx="17" cy="16" r="2.6" fill="#fff8c8ff" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <defs>
+    <linearGradient id="limeBase" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D7F794" />
+      <stop offset="100%" stop-color="#B8EB5D" />
+    </linearGradient>
+    <pattern id="hatch" width="6" height="6" patternTransform="rotate(-45)" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#1E2C11" stroke-opacity="0.14" stroke-width="1.5" />
+    </pattern>
+  </defs>
+  <rect width="32" height="32" rx="8" fill="url(#limeBase)" />
+  <rect width="32" height="32" rx="8" fill="url(#hatch)" />
+  <rect x="7" y="7" width="4" height="18" rx="1" fill="#1F2722" />
+  <path
+    d="M14 9H17.5C21.642 9 25 12.134 25 16C25 19.866 21.642 23 17.5 23H14"
+    stroke="#1F2722"
+    stroke-width="3.2"
+    stroke-linecap="square"
+  />
+  <circle cx="17.2" cy="16" r="2.6" fill="#E8ECEF" stroke="#1F2722" stroke-width="1.1" />
 </svg>

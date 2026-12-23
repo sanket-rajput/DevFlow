@@ -19,7 +19,7 @@ function edgeChipClass(status: 'ACTIVE' | 'STALE_REVIEW' | 'SUPERSEDED'): string
 function proposalChipClass(status: ProposedJiraAction['status']): string {
   switch (status) {
     case 'PENDING':
-      return 'chip chip-iris';
+      return 'chip chip-silver';
     case 'APPROVED':
       return 'chip chip-ok';
     case 'REJECTED':
@@ -77,7 +77,7 @@ export function MemoryReviewPage({ memory, onDecideProposal }: MemoryReviewPageP
                     {node.superseded_by ? ` | superseded by ${node.superseded_by.slice(0, 8)}` : ''}
                   </div>
                 </div>
-                <span className={`chip ${node.superseded_by ? 'chip-idle' : 'chip-iris'}`}>
+                <span className={`chip ${node.superseded_by ? 'chip-idle' : 'chip-silver'}`}>
                   {node.superseded_by ? 'SUPERSEDED' : node.source_tier}
                 </span>
               </div>

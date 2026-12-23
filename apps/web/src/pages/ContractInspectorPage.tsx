@@ -250,7 +250,7 @@ export function ContractInspectorPage() {
                   {bundle.contract.constraints.map((item) => (
                     <div key={item} className="frow">
                       <span className="frow-main frow-title">{item}</span>
-                      <span className="chip chip-iris">Constraint</span>
+                      <span className="chip chip-silver">Constraint</span>
                     </div>
                   ))}
                 </div>

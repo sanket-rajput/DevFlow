@@ -7,6 +7,7 @@ import { Hero } from './components/Hero.js';
 import { HowItWorks } from './components/HowItWorks.js';
 import { Navbar } from './components/Navbar.js';
 import { ReadinessSandbox } from './components/ReadinessSandbox.js';
+import { Reveal } from './components/Reveal.js';
 import { SecurityGrid } from './components/SecurityGrid.js';
 import { ToolMarquee } from './components/ToolMarquee.js';
 
@@ -62,12 +63,24 @@ export function App() {
       <main>
         <Hero />
         <ToolMarquee />
-        <ContrastStrip />
-        <ReadinessSandbox />
-        <HowItWorks />
-        <ConnectWidget />
-        <SecurityGrid />
-        <FaqSection />
+        <Reveal>
+          <ContrastStrip />
+        </Reveal>
+        <Reveal>
+          <ReadinessSandbox />
+        </Reveal>
+        <Reveal>
+          <HowItWorks />
+        </Reveal>
+        <Reveal>
+          <ConnectWidget />
+        </Reveal>
+        <Reveal>
+          <SecurityGrid />
+        </Reveal>
+        <Reveal>
+          <FaqSection />
+        </Reveal>
       </main>
       <Footer />
     </>

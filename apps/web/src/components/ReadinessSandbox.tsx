@@ -227,7 +227,7 @@ export function ReadinessSandbox() {
                       <ul className="gate-list">
                         {constraints.map((item) => (
                           <li key={item}>
-                            <span className="gate-m-iris" aria-hidden="true">
+                            <span className="gate-m-accent" aria-hidden="true">
                               *
                             </span>
                             <span>{item}</span>

@@ -18,7 +18,18 @@ export function Navbar() {
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const [activeSection, setActiveSection] = useState<string>('');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrollPct, setScrollPct] = useState(0);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      setScrollPct(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,6 +113,11 @@ export function Navbar() {
   return (
     <>
       <header className="navbar">
+        <div
+          className="scroll-progress"
+          style={{ transform: `scaleX(${scrollPct})` }}
+          aria-hidden="true"
+        />
         <div className="container navbar-inner">
           <div className="brand-group">
             <a href="#top" className="brand-link">

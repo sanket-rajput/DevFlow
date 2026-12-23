@@ -3,36 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DevFlow | Jira context and readiness gate MCP server</title>
+    <meta name="theme-color" content="#f4f5ef" />
+    <title>DevFlow | Jira Readiness Gate for AI Coding Agents</title>
     <meta
       name="description"
-      content="DevFlow is an MCP server connecting Claude, ChatGPT, Cursor, VS Code, and Claude Code to Jira. It checks blockers and acceptance criteria so agents stop on unfinished tickets."
+      content="DevFlow is an OAuth 2.1 MCP server connecting Claude, ChatGPT, Cursor, VS Code, and Claude Code to Jira with readiness gates, untrusted text isolation, and cited RAG."
     />
-    <meta name="theme-color" content="#1A1A1C" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-
-    <meta property="og:title" content="DevFlow | Jira context and readiness gate MCP server" />
+    <meta property="og:title" content="DevFlow | Jira Readiness Gate for AI Coding Agents" />
     <meta
       property="og:description"
-      content="An OAuth 2.1 MCP server that turns Jira tickets into checked contracts and halts coding agents when work is blocked or vague."
+      content="Stop letting AI code unfinished Jira tickets. Connect Claude, ChatGPT, Cursor, VS Code, and Claude Code via OAuth 2.1."
     />
-    <meta property="og:url" content="https://devflow.project7.me/" />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="DevFlow" />
-
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="DevFlow | Jira context and readiness gate MCP server" />
-    <meta
-      name="twitter:description"
-      content="Connect Claude, ChatGPT, Cursor, VS Code, or Claude Code to Jira with OAuth 2.1 and checked ticket contracts."
-    />
-
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
       (function () {
         try {
@@ -40,13 +23,19 @@
           if (t === 'light' || t === 'dark') {
             document.documentElement.setAttribute('data-theme', t);
           } else {
-            document.documentElement.setAttribute('data-theme', 'dark');
+            document.documentElement.setAttribute('data-theme', 'light');
           }
         } catch (e) {
-          document.documentElement.setAttribute('data-theme', 'dark');
+          document.documentElement.setAttribute('data-theme', 'light');
         }
       })();
     </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <div id="root"></div>

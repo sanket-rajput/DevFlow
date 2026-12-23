@@ -9,7 +9,7 @@ function eventChipClass(status: TelemetryEvent['status']): string {
     case 'INDEXED':
       return 'chip chip-ok';
     case 'DEDUPED':
-      return 'chip chip-iris';
+      return 'chip chip-silver';
     case 'STALE_MARKED':
       return 'chip chip-quality';
   }
