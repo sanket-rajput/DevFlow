@@ -1,47 +1,46 @@
-const SECURITY_ITEMS = [
-  {
-    index: '01',
-    title: 'OAuth 2.1 and PKCE S256',
-    desc: 'RFC 9728 protected resource discovery, CIMD and DCR, one time authorization codes, and rotating refresh tokens bound to the canonical MCP audience.',
-  },
-  {
-    index: '02',
-    title: 'AES-256-GCM vault',
-    desc: 'Jira credentials stay encrypted at rest with fresh 96 bit IVs and auth tags. Raw tokens never appear in JWTs, logs, or tool responses.',
-  },
-  {
-    index: '03',
-    title: 'Injection shield',
-    desc: 'Atlassian Document Format converts to plain Markdown, override instructions are stripped, and untrusted ticket text stays wrapped in <untrusted_jira_text>.',
-  },
-  {
-    index: '04',
-    title: 'Grounded abstention',
-    desc: 'Project ACLs and similarity thresholds run before LIMIT in pgvector. DevFlow returns INSUFFICIENT_JIRA_CONTEXT instead of guessing missing specs.',
-  },
-] as const;
+import { SECURITY_CELLS } from '../data/sandboxFixtures.js';
+import { ArrowUpRightIcon } from './Icons.js';
+
+function signalStatClass(signal: 'iris' | 'ok' | 'quality' | 'coherence'): string {
+  if (signal === 'ok') {
+    return 'stat ok';
+  }
+  if (signal === 'quality') {
+    return 'stat warn';
+  }
+  return 'stat iris';
+}
 
 export function SecurityGrid() {
   return (
     <section id="security" className="section">
       <div className="container">
         <div className="section-header">
-          <span className="section-kicker">03 / Security Model</span>
-          <div className="section-heading-group">
-            <h2 className="section-title">Enforced on the server, not in the prompt</h2>
+          <div>
+            <span className="section-coord">05 // PROOF</span>
+            <h2 className="section-title">Security controls you can inspect</h2>
             <p className="section-desc">
-              Webhook HMAC checks, encrypted credential storage, and vector ACL filtering run inside
-              DevFlow before any ticket context reaches your agent.
+              Every claim links straight to the source file enforcing it. Write back stays disabled
+              by default under ENABLE_JIRA_WRITEBACK=false.
             </p>
           </div>
         </div>
 
         <div className="security-ledger">
-          {SECURITY_ITEMS.map((item) => (
-            <article key={item.index} className="security-cell">
-              <span className="security-index">{item.index}</span>
-              <h3 className="security-title">{item.title}</h3>
-              <p className="security-desc">{item.desc}</p>
+          {SECURITY_CELLS.map((cell) => (
+            <article key={cell.index} className="security-cell">
+              <div className="security-head">
+                <span className={signalStatClass(cell.signal)}>
+                  <i aria-hidden="true" />
+                  <span className="mono">{cell.index}</span>
+                </span>
+              </div>
+              <h3 className="security-title">{cell.title}</h3>
+              <p className="security-desc">{cell.desc}</p>
+              <a href={cell.proofUrl} target="_blank" rel="noreferrer" className="proof-link">
+                <span>{cell.proofLabel}</span>
+                <ArrowUpRightIcon />
+              </a>
             </article>
           ))}
         </div>

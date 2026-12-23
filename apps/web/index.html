@@ -3,27 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DevFlow | Connect your AI coding agent to Jira safely</title>
+    <title>DevFlow | Jira context and readiness gate MCP server</title>
     <meta
       name="description"
-      content="DevFlow is an MCP server connecting Claude, ChatGPT, Cursor, VS Code, and Claude Code to Jira. It verifies dependencies and acceptance criteria so your agent stops on blocked or vague tickets."
+      content="DevFlow is an MCP server connecting Claude, ChatGPT, Cursor, VS Code, and Claude Code to Jira. It checks blockers and acceptance criteria so agents stop on unfinished tickets."
     />
-    <meta name="theme-color" content="#050505" />
+    <meta name="theme-color" content="#1A1A1C" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
-    <!-- OpenGraph -->
-    <meta property="og:title" content="DevFlow | Connect your AI coding agent to Jira safely" />
+    <meta property="og:title" content="DevFlow | Jira context and readiness gate MCP server" />
     <meta
       property="og:description"
-      content="An OAuth 2.1 MCP server that turns Jira tickets into checked contracts and stops coding agents when work is blocked or missing specs."
+      content="An OAuth 2.1 MCP server that turns Jira tickets into checked contracts and halts coding agents when work is blocked or vague."
     />
     <meta property="og:url" content="https://devflow.project7.me/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="DevFlow" />
 
-    <!-- Twitter Card -->
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="DevFlow | Connect your AI coding agent to Jira safely" />
+    <meta name="twitter:title" content="DevFlow | Jira context and readiness gate MCP server" />
     <meta
       name="twitter:description"
       content="Connect Claude, ChatGPT, Cursor, VS Code, or Claude Code to Jira with OAuth 2.1 and checked ticket contracts."
@@ -32,9 +30,23 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('devflow-theme');
+          if (t === 'light' || t === 'dark') {
+            document.documentElement.setAttribute('data-theme', t);
+          } else {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

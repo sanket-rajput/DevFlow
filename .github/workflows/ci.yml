@@ -65,4 +65,7 @@ jobs:
         run: npm test
 
       - name: Validate Docker Compose config
-        run: docker compose -f deploy/docker-compose.yml config --quiet
+        run: |
+          cp .env.example .env
+          trap 'rm -f .env' EXIT
+          docker compose -f deploy/docker-compose.yml config --quiet

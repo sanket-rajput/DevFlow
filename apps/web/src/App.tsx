@@ -1,10 +1,14 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { ConnectWidget } from './components/ConnectWidget.js';
+import { ContrastStrip } from './components/ContrastStrip.js';
+import { FaqSection } from './components/FaqSection.js';
 import { Footer } from './components/Footer.js';
 import { Hero } from './components/Hero.js';
+import { HowItWorks } from './components/HowItWorks.js';
 import { Navbar } from './components/Navbar.js';
 import { ReadinessSandbox } from './components/ReadinessSandbox.js';
 import { SecurityGrid } from './components/SecurityGrid.js';
+import { ToolMarquee } from './components/ToolMarquee.js';
 
 const DashboardApp = lazy(async () => ({
   default: (await import('./DashboardApp.js')).DashboardApp,
@@ -22,9 +26,9 @@ function DashboardLoading() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: '#050505',
-        color: '#a1a1aa',
-        fontFamily: 'var(--font-mono)',
+        background: 'var(--void)',
+        color: 'var(--ink-2)',
+        fontFamily: 'var(--mono)',
         fontSize: '12px',
       }}
     >
@@ -57,9 +61,13 @@ export function App() {
       <Navbar />
       <main>
         <Hero />
+        <ToolMarquee />
+        <ContrastStrip />
         <ReadinessSandbox />
+        <HowItWorks />
         <ConnectWidget />
         <SecurityGrid />
+        <FaqSection />
       </main>
       <Footer />
     </>

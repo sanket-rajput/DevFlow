@@ -24,9 +24,9 @@ const SCOPE_DESCRIPTIONS: Record<string, string> = {
 };
 
 /**
- * Renders the DevFlow OAuth 2.1 consent screen with exact parity to the public
- * homepage design system (Instrument Sans, IBM Plex Mono, #050505/#0a0a0a/#111111,
- * architectural radii, 3-primitive gate mark, zero prose dashes).
+ * Renders the DevFlow OAuth 2.1 consent screen aligned with the Argus Instrument
+ * design system (dual Light/Dark neutral greyscale tokens, --iris accent,
+ * Geist + Geist Mono, rounded iris gate mark, zero external JS, zero prose dashes).
  * All dynamic values are strictly HTML-escaped to prevent XSS.
  */
 export function renderConsentPage(params: ConsentPageParams): string {
@@ -55,32 +55,94 @@ export function renderConsentPage(params: ConsentPageParams): string {
   <title>Connect Jira | DevFlow MCP</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
+      color-scheme: light;
+      --rail: #f8f8f7;
+      --void: #ffffff;
+      --panel: #ffffff;
+      --raised: #f8f8f7;
+      --line: #e3e3df;
+      --line-2: #d6d6d1;
+      --ink: #1a1a1c;
+      --ink-2: #5a5a62;
+      --ink-3: #686872;
+      --iris: #4e5ae0;
+      --iris-bright: #3c48ce;
+      --iris-dim: rgba(78, 90, 224, 0.09);
+      --iris-line: rgba(78, 90, 224, 0.34);
+      --on-accent: #ffffff;
+      --ok: #15804f;
+      --ok-dim: rgba(21, 128, 79, 0.09);
+      --ok-line: rgba(21, 128, 79, 0.34);
+      --tool: #d2352f;
+      --tool-dim: rgba(210, 53, 47, 0.08);
+      --tool-line: rgba(210, 53, 47, 0.36);
+      --display: 'Bricolage Grotesque', 'Space Grotesk', system-ui, sans-serif;
+      --serif: 'Instrument Serif', Georgia, serif;
+      --sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace;
+      --r-chip: 5px;
+      --r-ctl: 7px;
+      --r-panel: 10px;
+      --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme='light']) {
+        color-scheme: dark;
+        --rail: #202022;
+        --void: #1a1a1c;
+        --panel: #202023;
+        --raised: #26262a;
+        --line: #2a2a2e;
+        --line-2: #34343a;
+        --ink: #ececef;
+        --ink-2: #a6a6ad;
+        --ink-3: #8c8c96;
+        --iris: #6e79f2;
+        --iris-bright: #98a0ff;
+        --iris-dim: rgba(110, 121, 242, 0.14);
+        --iris-line: rgba(110, 121, 242, 0.38);
+        --on-accent: #0b0b0c;
+        --ok: #3fb984;
+        --ok-dim: rgba(63, 185, 132, 0.12);
+        --ok-line: rgba(63, 185, 132, 0.36);
+        --tool: #f0524d;
+        --tool-dim: rgba(240, 82, 77, 0.12);
+        --tool-line: rgba(240, 82, 77, 0.4);
+      }
+    }
+    :root[data-theme='dark'] {
       color-scheme: dark;
-      --bg-canvas: #050505;
-      --bg-surface: #0a0a0a;
-      --bg-elevated: #111111;
-      --border-subtle: rgba(255, 255, 255, 0.09);
-      --border-strong: rgba(255, 255, 255, 0.18);
-      --text-primary: #fafafa;
-      --text-secondary: #a1a1aa;
-      --text-muted: #71717a;
-      --color-accent: #38bdf8;
-      --color-accent-dim: rgba(56, 189, 248, 0.1);
-      --color-ready: #10b981;
-      --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --rail: #202022;
+      --void: #1a1a1c;
+      --panel: #202023;
+      --raised: #26262a;
+      --line: #2a2a2e;
+      --line-2: #34343a;
+      --ink: #ececef;
+      --ink-2: #a6a6ad;
+      --ink-3: #8c8c96;
+      --iris: #6e79f2;
+      --iris-bright: #98a0ff;
+      --iris-dim: rgba(110, 121, 242, 0.14);
+      --iris-line: rgba(110, 121, 242, 0.38);
+      --on-accent: #0b0b0c;
+      --ok: #3fb984;
+      --ok-dim: rgba(63, 185, 132, 0.12);
+      --ok-line: rgba(63, 185, 132, 0.36);
+      --tool: #f0524d;
+      --tool-dim: rgba(240, 82, 77, 0.12);
+      --tool-line: rgba(240, 82, 77, 0.4);
     }
     *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
-      background: var(--bg-canvas);
-      color: var(--text-primary);
-      font-family: var(--font-sans);
+      background: var(--void);
+      color: var(--ink);
+      font-family: var(--sans);
       font-size: 14px;
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
@@ -90,63 +152,70 @@ export function renderConsentPage(params: ConsentPageParams): string {
       justify-content: center;
       padding: 24px 16px;
     }
-    .shell {
-      width: 100%;
-      max-width: 460px;
-    }
+    .shell { width: 100%; max-width: 460px; }
     .top-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       padding: 0 2px;
     }
     .brand {
       display: inline-flex;
       align-items: center;
       gap: 9px;
-      color: var(--text-primary);
+      color: var(--ink);
       text-decoration: none;
       font-weight: 600;
       font-size: 15px;
-      letter-spacing: -0.03em;
+      letter-spacing: -0.025em;
+    }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: var(--r-ctl);
+      background: var(--iris);
+      color: var(--on-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
     }
     .spec-badge {
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      color: var(--color-accent);
-      background: var(--color-accent-dim);
-      border: 1px solid rgba(56, 189, 248, 0.24);
-      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--iris-bright);
+      background: var(--iris-dim);
+      border: 1px solid var(--iris-line);
+      border-radius: var(--r-chip);
       padding: 2px 8px;
-      letter-spacing: 0.03em;
       font-variant-numeric: tabular-nums;
     }
     .card {
       width: 100%;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: 8px;
-      padding: 28px;
+      background: var(--panel);
+      border: 1px solid var(--line-2);
+      border-radius: var(--r-panel);
+      padding: 26px;
     }
     h1 {
       margin: 0 0 6px;
-      font-size: 22px;
-      font-weight: 500;
+      font-family: var(--display);
+      font-size: 24px;
+      font-weight: 700;
       letter-spacing: -0.03em;
-      color: var(--text-primary);
+      color: var(--ink);
     }
     .sub {
-      margin: 0 0 20px;
+      margin: 0 0 18px;
       font-size: 13.5px;
-      color: var(--text-secondary);
-      line-height: 1.55;
+      color: var(--ink-2);
     }
-    .sub strong { color: var(--text-primary); font-weight: 500; }
+    .sub strong { color: var(--ink); font-weight: 600; }
     .meta {
-      background: var(--bg-elevated);
-      border: 1px solid var(--border-subtle);
-      border-radius: 6px;
+      background: var(--raised);
+      border: 1px solid var(--line);
+      border-radius: var(--r-ctl);
       padding: 14px;
       margin-bottom: 18px;
     }
@@ -154,39 +223,30 @@ export function renderConsentPage(params: ConsentPageParams): string {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      flex-wrap: wrap;
+      gap: 8px 12px;
       padding-bottom: 12px;
       margin-bottom: 12px;
-      border-bottom: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--line);
     }
-    .redirect-label {
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--text-muted);
+    .redirect-label, .scopes-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
     }
+    .scopes-label { margin-bottom: 8px; }
     .redirect-host {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      font-family: var(--font-mono);
+      font-family: var(--mono);
       font-size: 12px;
       font-weight: 500;
-      color: var(--color-ready);
-      background: rgba(16, 185, 129, 0.1);
-      border: 1px solid rgba(16, 185, 129, 0.28);
-      border-radius: 4px;
+      color: var(--ok);
+      background: var(--ok-dim);
+      border: 1px solid var(--ok-line);
+      border-radius: var(--r-chip);
       padding: 2px 8px;
       word-break: break-all;
-    }
-    .scopes-label {
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--text-muted);
-      margin-bottom: 8px;
     }
     ul.scopes {
       margin: 0;
@@ -194,52 +254,44 @@ export function renderConsentPage(params: ConsentPageParams): string {
       list-style: none;
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 8px;
     }
-    .scope-item {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
+    .scope-item { display: flex; flex-direction: column; gap: 3px; }
     .scope-pill {
       display: inline-block;
       width: fit-content;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--text-primary);
-      background: var(--bg-canvas);
-      border: 1px solid var(--border-strong);
-      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink);
+      background: var(--void);
+      border: 1px solid var(--line-2);
+      border-radius: var(--r-chip);
       padding: 2px 8px;
     }
-    .scope-desc {
-      font-size: 12px;
-      color: var(--text-secondary);
-      padding-left: 1px;
-    }
+    .scope-desc { font-size: 12px; color: var(--ink-2); }
     .note {
       font-size: 12.5px;
-      color: var(--text-secondary);
+      color: var(--ink-2);
       margin-bottom: 16px;
-      line-height: 1.55;
     }
     .note code {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--text-primary);
-      background: var(--bg-elevated);
-      border: 1px solid var(--border-subtle);
-      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink);
+      background: var(--raised);
+      border: 1px solid var(--line);
+      border-radius: var(--r-chip);
       padding: 1px 5px;
     }
-    .note strong { color: var(--text-primary); font-weight: 500; }
+    .note strong { color: var(--ink); font-weight: 600; }
     .error {
-      background: rgba(244, 63, 94, 0.1);
-      border: 1px solid rgba(244, 63, 94, 0.35);
-      color: #fecdd3;
-      border-radius: 6px;
+      background: var(--tool-dim);
+      border: 1px solid var(--tool-line);
+      border-left: 2px solid var(--tool);
+      color: var(--tool);
+      border-radius: var(--r-ctl);
       padding: 10px 12px;
-      font-size: 12px;
+      font-size: 12.5px;
       margin-bottom: 16px;
     }
     .btn-primary, button {
@@ -247,21 +299,25 @@ export function renderConsentPage(params: ConsentPageParams): string {
       display: inline-flex;
       justify-content: center;
       align-items: center;
-      padding: 10px 14px;
-      border-radius: 6px;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: var(--r-ctl);
       font-size: 13.5px;
-      font-weight: 500;
+      font-weight: 600;
       letter-spacing: -0.01em;
       text-decoration: none;
       cursor: pointer;
-      border: 1px solid var(--text-primary);
-      background: var(--text-primary);
-      color: var(--bg-canvas);
-      transition: opacity 150ms var(--ease-out);
+      border: 1px solid var(--iris);
+      background: var(--iris);
+      color: var(--on-accent);
+      transition: background-color 110ms var(--ease), border-color 110ms var(--ease);
     }
-    .btn-primary:hover, button:hover { opacity: 0.9; }
+    .btn-primary:hover, button:hover {
+      background: var(--iris-bright);
+      border-color: var(--iris-bright);
+    }
     .btn-primary:focus-visible, button:focus-visible, input:focus-visible, a:focus-visible {
-      outline: 2px solid var(--color-accent);
+      outline: 2px solid var(--iris);
       outline-offset: 2px;
     }
     .divider {
@@ -269,74 +325,66 @@ export function renderConsentPage(params: ConsentPageParams): string {
       align-items: center;
       gap: 10px;
       margin: 18px 0;
-      font-size: 10px;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-3);
+      font-family: var(--mono);
     }
     .divider::before, .divider::after {
       content: '';
       flex: 1;
       height: 1px;
-      background: var(--border-subtle);
+      background: var(--line);
     }
     label {
       display: block;
       font-size: 12px;
       font-weight: 500;
-      color: var(--text-secondary);
+      color: var(--ink-2);
       margin: 12px 0 5px;
     }
     input {
       width: 100%;
-      padding: 9px 11px;
-      border-radius: 6px;
-      border: 1px solid var(--border-subtle);
-      background: var(--bg-canvas);
-      color: var(--text-primary);
+      height: 36px;
+      padding: 0 11px;
+      border-radius: var(--r-ctl);
+      border: 1px solid var(--line-2);
+      background: var(--void);
+      color: var(--ink);
       font-size: 12.5px;
-      font-family: var(--font-mono);
-      transition: border-color 150ms var(--ease-out);
+      font-family: var(--mono);
+      transition: border-color 110ms var(--ease);
     }
-    input::placeholder { color: var(--text-muted); }
-    input:hover { border-color: var(--border-strong); }
-    input:focus { border-color: var(--color-accent); outline: none; }
+    input::placeholder { color: var(--ink-3); }
+    input:focus { border-color: var(--iris); outline: none; }
     button { margin-top: 18px; }
     .footer-note {
       margin: 16px 0 0;
       font-size: 11.5px;
-      color: var(--text-muted);
-      line-height: 1.5;
+      color: var(--ink-3);
     }
     .footer-note code {
-      font-family: var(--font-mono);
+      font-family: var(--mono);
       font-size: 11px;
-      color: var(--text-secondary);
+      color: var(--ink-2);
     }
     .back-row {
-      margin-top: 16px;
+      margin-top: 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 0 2px;
       font-size: 12px;
-      color: var(--text-muted);
+      color: var(--ink-3);
     }
     .back-link {
-      color: var(--text-secondary);
+      color: var(--ink-2);
       text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      transition: color 150ms var(--ease-out);
     }
-    .back-link:hover { color: var(--text-primary); }
+    .back-link:hover { color: var(--ink); }
     .trust-tag {
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      color: var(--text-muted);
-      font-variant-numeric: tabular-nums;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; }
@@ -347,11 +395,13 @@ export function renderConsentPage(params: ConsentPageParams): string {
   <div class="shell">
     <header class="top-bar">
       <a class="brand" href="https://devflow.project7.me">
-        <svg width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <rect x="4" y="5" width="4" height="22" fill="#fafafa" />
-          <path d="M12 7H17C22.523 7 27 11.029 27 16C27 20.971 22.523 25 17 25H12" stroke="#fafafa" stroke-width="3.5" stroke-linecap="square" />
-          <circle cx="16.25" cy="16" r="3" fill="#38bdf8" />
-        </svg>
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+            <rect x="4" y="4" width="3.5" height="16" fill="currentColor" />
+            <path d="M10.5 6H13.5C17.09 6 20 8.686 20 12C20 15.314 17.09 18 13.5 18H10.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="square" />
+            <circle cx="13.2" cy="12" r="2.2" fill="var(--on-accent)" />
+          </svg>
+        </span>
         <span>DevFlow</span>
       </a>
       <span class="spec-badge">OAuth 2.1 · PKCE S256</span>

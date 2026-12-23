@@ -1,34 +1,51 @@
 import { useState } from 'react';
-import { CheckIcon, CopyIcon } from './Icons.js';
+import { CheckIcon, CopyIcon, ErrorIcon } from './Icons.js';
 
 interface CopyButtonProps {
   value: string;
   label?: string;
   copiedLabel?: string;
+  errorLabel?: string;
 }
 
-export function CopyButton({ value, label = 'Copy', copiedLabel = 'Copied' }: CopyButtonProps) {
-  const [copied, setCopied] = useState(false);
+type CopyState = 'idle' | 'copied' | 'error';
+
+export function CopyButton({
+  value,
+  label = 'Copy',
+  copiedLabel = 'Copied',
+  errorLabel = 'Copy failed',
+}: CopyButtonProps) {
+  const [state, setState] = useState<CopyState>('idle');
 
   async function handleCopy() {
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+      setState('error');
+      window.setTimeout(() => setState('idle'), 2400);
+      return;
+    }
     try {
       await navigator.clipboard.writeText(value);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      setState('copied');
+      window.setTimeout(() => setState('idle'), 1800);
     } catch {
-      setCopied(false);
+      setState('error');
+      window.setTimeout(() => setState('idle'), 2400);
     }
   }
+
+  const stateClass = state === 'copied' ? ' copied' : state === 'error' ? ' error' : '';
+  const text = state === 'copied' ? copiedLabel : state === 'error' ? errorLabel : label;
 
   return (
     <button
       type="button"
-      className={`copy-btn${copied ? ' copied' : ''}`}
+      className={`copy-btn${stateClass}`}
       onClick={() => void handleCopy()}
-      aria-label={copied ? copiedLabel : label}
+      aria-label={text}
     >
-      {copied ? <CheckIcon /> : <CopyIcon />}
-      <span>{copied ? copiedLabel : label}</span>
+      {state === 'copied' ? <CheckIcon /> : state === 'error' ? <ErrorIcon /> : <CopyIcon />}
+      <span>{text}</span>
     </button>
   );
 }

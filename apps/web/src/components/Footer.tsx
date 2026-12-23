@@ -5,32 +5,27 @@ export function Footer() {
   return (
     <footer className="footer">
       <div className="container footer-inner">
-        <div className="footer-meta">
-          <DevFlowMark />
-          <span>DevFlow · Jira context and memory MCP server</span>
+        <div className="footer-brand">
+          <span className="brand-mark" style={{ width: 20, height: 20 }}>
+            <DevFlowMark />
+          </span>
+          <span>DevFlow MCP · Read only by default</span>
         </div>
 
         <div className="footer-links">
-          <a
-            href="/.well-known/oauth-protected-resource/mcp"
-            className="footer-link"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            /.well-known/oauth-protected-resource/mcp
+          <a href="/.well-known/oauth-protected-resource/mcp" className="footer-link">
+            protected-resource
           </a>
-          <a
-            href="/.well-known/oauth-authorization-server"
-            className="footer-link"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            /.well-known/oauth-authorization-server
+          <a href="/.well-known/oauth-authorization-server" className="footer-link">
+            auth-server
           </a>
-          <a href="/mcp/health" className="footer-link" target="_blank" rel="noopener noreferrer">
+          <a href="/mcp/health" className="footer-link">
             /mcp/health
           </a>
-          <a href={GITHUB_URL} className="footer-link" target="_blank" rel="noopener noreferrer">
+          <a href="/dashboard" className="footer-link">
+            /dashboard
+          </a>
+          <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="footer-link">
             GitHub
           </a>
         </div>

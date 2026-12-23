@@ -408,7 +408,8 @@ export async function fetchOverviewSnapshot(): Promise<OverviewSnapshot> {
 
   try {
     const res = await fetch('/api/worker/health', { signal: AbortSignal.timeout(1200) });
-    if (res.ok) {
+    const ct = res.headers.get('content-type') ?? '';
+    if (res.ok && ct.includes('application/json')) {
       workerOnline = true;
       const body = (await res.json()) as { sync_watermark?: string | null };
       if (body.sync_watermark) {
@@ -421,7 +422,8 @@ export async function fetchOverviewSnapshot(): Promise<OverviewSnapshot> {
 
   try {
     const res = await fetch('/api/mcp/health', { signal: AbortSignal.timeout(1200) });
-    mcpOnline = res.ok;
+    const ct = res.headers.get('content-type') ?? '';
+    mcpOnline = res.ok && ct.includes('application/json');
   } catch {
     mcpOnline = false;
   }
@@ -546,11 +548,11 @@ export async function fetchMemorySnapshot(): Promise<MemoryReviewSnapshot> {
     const res = await fetch('/api/worker/api/memory', { signal: AbortSignal.timeout(1500) });
     if (res.ok) {
       const data = (await res.json()) as MemoryReviewSnapshot;
-      if (data.nodes.length > 0 || data.edges.length > 0) {
+      if (data.nodes.length > 0 || data.edges.length > 0 || data.proposals.length >= 0) {
         return {
           nodes: data.nodes,
           edges: data.edges,
-          proposals: data.proposals.length > 0 ? data.proposals : INITIAL_MEMORY.proposals,
+          proposals: data.proposals,
         };
       }
     }

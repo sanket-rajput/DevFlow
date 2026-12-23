@@ -92,9 +92,37 @@ interface JsonHighlightProps {
 }
 
 export function JsonHighlight({ data }: JsonHighlightProps) {
+  const lineCount = JSON.stringify(data, null, 2).split('\n').length;
+  const lineNumbers = Array.from({ length: lineCount }, (_, i) => i + 1).join('\n');
+
   return (
-    <pre className="code-pre">
-      <code>{renderValue(data, 0)}</code>
-    </pre>
+    <div className="gut">
+      <div className="gut-n" aria-hidden="true">
+        {lineNumbers}
+      </div>
+      <pre className="gut-c">
+        <code>{renderValue(data, 0)}</code>
+      </pre>
+    </div>
+  );
+}
+
+interface CodeGutterProps {
+  code: string;
+}
+
+export function CodeGutter({ code }: CodeGutterProps) {
+  const lineCount = code.split('\n').length;
+  const lineNumbers = Array.from({ length: lineCount }, (_, i) => i + 1).join('\n');
+
+  return (
+    <div className="gut">
+      <div className="gut-n" aria-hidden="true">
+        {lineNumbers}
+      </div>
+      <pre className="gut-c">
+        <code>{code}</code>
+      </pre>
+    </div>
   );
 }

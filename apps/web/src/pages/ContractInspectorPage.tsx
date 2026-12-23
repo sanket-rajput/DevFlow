@@ -1,255 +1,264 @@
 import { useState } from 'react';
 import {
-  Banner,
-  Button,
-  Card,
-  CodeBlock,
-  Divider,
-  EmptyState,
-  Grid,
-  Heading,
-  Item,
-  List,
-  MetadataList,
-  MetadataListItem,
-  Stack,
-  Text,
-  TextInput,
-  Token,
-} from '@astryxdesign/core';
-import {
   type IssueInspectionBundle,
   inspectIssueContract,
   listAvailableIssueKeys,
 } from '../api/devflowClient.js';
-
-function readinessColor(status: 'READY' | 'BLOCKED' | 'AMBIGUOUS'): 'green' | 'red' | 'orange' {
-  switch (status) {
-    case 'READY':
-      return 'green';
-    case 'BLOCKED':
-      return 'red';
-    case 'AMBIGUOUS':
-      return 'orange';
-  }
-}
+import { CopyButton } from '../components/CopyButton.js';
+import { CodeGutter } from '../components/JsonHighlight.js';
 
 export function ContractInspectorPage() {
   const availableKeys = listAvailableIssueKeys();
   const [queryKey, setQueryKey] = useState('DEV-142');
   const [bundle, setBundle] = useState<IssueInspectionBundle | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   async function handleLookup(targetKey: string) {
     const trimmed = targetKey.trim().toUpperCase();
+    if (!trimmed) {
+      return;
+    }
     setQueryKey(trimmed);
     setHasSearched(true);
-    const result = await inspectIssueContract(trimmed);
-    setBundle(result);
+    setLoading(true);
+    try {
+      const result = await inspectIssueContract(trimmed);
+      setBundle(result);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
-    <Stack gap={5} padding={6}>
-      <Stack gap={1}>
-        <Heading level={1}>Contract & Frontier Inspector</Heading>
-        <Text type="supporting">
-          Inspect sanitized requirement contracts, readiness gates, content hashes, and 1-hop
-          frontier counts.
-        </Text>
-      </Stack>
+    <div className="ws-body">
+      <div className="ws-head">
+        <h1>Contract and frontier inspector</h1>
+        <p>
+          Inspect sanitized requirement contracts, readiness gates, content hashes, and frontier
+          counts.
+        </p>
+      </div>
 
-      <Card padding={4}>
-        <Stack gap={3}>
-          <Stack direction="horizontal" gap={3} vAlign="end" wrap="wrap">
-            <TextInput
-              label="Jira Issue Key"
-              placeholder="e.g. DEV-142"
-              value={queryKey}
-              onChange={setQueryKey}
-              onEnter={() => void handleLookup(queryKey)}
-              hasClear
-            />
-            <Button
-              label="Inspect Contract"
-              variant="primary"
-              onClick={() => void handleLookup(queryKey)}
-            />
-          </Stack>
+      <div className="dash-panel">
+        <div className="inp-row">
+          <input
+            className="inp"
+            type="text"
+            value={queryKey}
+            onChange={(e) => setQueryKey(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                void handleLookup(queryKey);
+              }
+            }}
+            placeholder="Jira issue key (for example KAN-5 or DEV-142)"
+            aria-label="Jira issue key"
+          />
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={loading}
+            onClick={() => void handleLookup(queryKey)}
+          >
+            {loading ? 'Loading' : 'Inspect'}
+          </button>
+        </div>
 
-          <Stack direction="horizontal" gap={2} wrap="wrap" vAlign="center">
-            <Text type="supporting">Fixtures:</Text>
-            {availableKeys.map((key) => (
-              <Token
-                key={key}
-                label={key}
-                color={bundle?.contract.issue_key === key ? 'blue' : 'default'}
-                onClick={() => void handleLookup(key)}
-              />
-            ))}
-          </Stack>
-        </Stack>
-      </Card>
+        <div className="fixture-row">
+          <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>Offline fixtures:</span>
+          {availableKeys.map((key) => (
+            <button
+              key={key}
+              type="button"
+              className={`fixture-chip${bundle?.contract.issue_key === key ? ' active' : ''}`}
+              onClick={() => void handleLookup(key)}
+            >
+              {key}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {!hasSearched ? (
-        <EmptyState
-          title="Select a Jira issue key to inspect"
-          description="Choose DEV-142 (READY), DEV-143 (BLOCKED), DEV-144 (AMBIGUOUS), or enter a key above."
-          actions={
-            <Button
-              label="Load DEV-142"
-              variant="primary"
-              onClick={() => void handleLookup('DEV-142')}
-            />
-          }
-        />
+        <div className="empty-box">
+          <h3>Select a Jira issue key to inspect</h3>
+          <p>
+            Choose DEV-142 (READY), DEV-143 (BLOCKED), DEV-144 (AMBIGUOUS), or enter a live key.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => void handleLookup('DEV-142')}
+          >
+            Load DEV-142
+          </button>
+        </div>
       ) : !bundle ? (
-        <EmptyState
-          title={`Issue ${queryKey} not found`}
-          description="No contract exists in the current ACL scope or offline fixture set."
-        />
+        <div className="empty-box">
+          <h3>Issue {queryKey} not found</h3>
+          <p>No contract exists in the current ACL scope or offline fixture set.</p>
+        </div>
       ) : (
-        <Stack gap={4}>
-          <Banner
-            status={
+        <>
+          <div
+            className={`banner ${
               bundle.readiness.status === 'READY'
-                ? 'success'
+                ? 'b-ok'
                 : bundle.readiness.status === 'BLOCKED'
-                  ? 'error'
-                  : 'warning'
-            }
-            title={`${bundle.contract.issue_key}: ${bundle.readiness.status}`}
-            description={bundle.readiness.reasons.join(' ')}
-            endContent={
-              <Token
-                label={bundle.readiness.status}
-                color={readinessColor(bundle.readiness.status)}
-              />
-            }
-          />
+                  ? 'b-tool'
+                  : 'b-quality'
+            }`}
+          >
+            <div>
+              <h2 className="banner-title">
+                {bundle.contract.issue_key}: {bundle.readiness.status}
+              </h2>
+              <p className="banner-desc">{bundle.readiness.reasons.join(' ')}</p>
+            </div>
+            <span
+              className={`chip ${
+                bundle.readiness.status === 'READY'
+                  ? 'chip-ok'
+                  : bundle.readiness.status === 'BLOCKED'
+                    ? 'chip-tool'
+                    : 'chip-quality'
+              }`}
+            >
+              <span className="dot" aria-hidden="true" />
+              <span>{bundle.readiness.status}</span>
+            </span>
+          </div>
 
-          <Grid columns={{ minWidth: 280, max: 2 }} gap={4}>
-            <Card padding={4}>
-              <Stack gap={3}>
-                <Heading level={2}>{bundle.contract.summary}</Heading>
-                <MetadataList columns="single">
-                  <MetadataListItem label="Status">{bundle.contract.status}</MetadataListItem>
-                  <MetadataListItem label="Priority">
-                    {bundle.contract.priority ?? 'Unset'}
-                  </MetadataListItem>
-                  <MetadataListItem label="Epic Key">
-                    {bundle.contract.epic_key ?? 'None'}
-                  </MetadataListItem>
-                  <MetadataListItem label="ACL Groups">
+          <div className="dash-two-col">
+            <div className="dash-panel">
+              <h2 className="dash-panel-title">{bundle.contract.summary}</h2>
+              <div className="kv-list" style={{ marginBottom: 0 }}>
+                <div className="kv-row">
+                  <span className="kv-k">Status</span>
+                  <span className="kv-v">{bundle.contract.status}</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-k">Priority</span>
+                  <span className="kv-v">{bundle.contract.priority ?? 'Unset'}</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-k">Epic key</span>
+                  <span className="kv-v">{bundle.contract.epic_key ?? 'None'}</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-k">ACL groups</span>
+                  <span className="kv-v">
                     {bundle.contract.acl_groups.length > 0
                       ? bundle.contract.acl_groups.join(', ')
                       : 'Project public'}
-                  </MetadataListItem>
-                  <MetadataListItem label="Updated At">
-                    {bundle.contract.updated_at}
-                  </MetadataListItem>
-                  <MetadataListItem label="Content Hash">
-                    <Text type="code">{bundle.contract.content_hash.slice(0, 24)}...</Text>
-                  </MetadataListItem>
-                </MetadataList>
-              </Stack>
-            </Card>
+                  </span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-k">Updated</span>
+                  <span className="kv-v">{bundle.contract.updated_at}</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-k">Hash</span>
+                  <span className="kv-v">{bundle.contract.content_hash.slice(0, 20)}...</span>
+                </div>
+              </div>
+            </div>
 
-            <Card padding={4}>
-              <Stack gap={3}>
-                <Heading level={2}>1-Hop Frontier Summary</Heading>
-                <MetadataList columns="single">
-                  <MetadataListItem label="Blocker Count">
-                    {String(bundle.frontier.blocker_count)}
-                  </MetadataListItem>
-                  <MetadataListItem label="Open Blockers">
+            <div className="dash-panel">
+              <h2 className="dash-panel-title">1 hop frontier summary</h2>
+              <div className="kv-list" style={{ marginBottom: 0 }}>
+                <div className="kv-row">
+                  <span className="kv-k">Blockers</span>
+                  <span className="kv-v">{bundle.frontier.blocker_count}</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-k">Open keys</span>
+                  <span className="kv-v">
                     {bundle.frontier.open_blocker_keys.length > 0
                       ? bundle.frontier.open_blocker_keys.join(', ')
                       : 'None'}
-                  </MetadataListItem>
-                  <MetadataListItem label="Memory Nodes">
-                    {String(bundle.frontier.memory_node_count)}
-                  </MetadataListItem>
-                  <MetadataListItem label="Stale Memory Edges">
-                    {String(bundle.frontier.stale_memory_count)}
-                  </MetadataListItem>
-                </MetadataList>
+                  </span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-k">Memory</span>
+                  <span className="kv-v">{bundle.frontier.memory_node_count} nodes</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-k">Stale edges</span>
+                  <span className="kv-v">{bundle.frontier.stale_memory_count}</span>
+                </div>
+              </div>
 
-                <Divider />
-
-                <Stack gap={2}>
-                  <Text weight="semibold">Missing Fields</Text>
-                  {bundle.contract.missing_fields.length === 0 ? (
-                    <Text type="supporting">All required fields present.</Text>
-                  ) : (
-                    <Stack direction="horizontal" gap={2} wrap="wrap">
-                      {bundle.contract.missing_fields.map((field) => (
-                        <Token key={field} label={field} color="orange" size="sm" />
-                      ))}
-                    </Stack>
-                  )}
-                </Stack>
-              </Stack>
-            </Card>
-          </Grid>
-
-          <Card padding={4}>
-            <Stack gap={3}>
-              <Heading level={2}>Sanitized Description (Untrusted Wrapper)</Heading>
-              <CodeBlock
-                code={bundle.contract.description_clean}
-                language="plaintext"
-                width="100%"
-                isWrapped
-                hasCopyButton
-              />
-            </Stack>
-          </Card>
-
-          <Grid columns={{ minWidth: 280, max: 2 }} gap={4}>
-            <Card padding={4}>
-              <Stack gap={3}>
-                <Heading level={2}>Acceptance Criteria</Heading>
-                {bundle.contract.acceptance_criteria.length === 0 ? (
-                  <Text type="supporting">No acceptance criteria extracted.</Text>
+              <div className="gate-group" style={{ marginBottom: 0 }}>
+                <h3 className="gate-group-title">Missing fields</h3>
+                {bundle.contract.missing_fields.length === 0 ? (
+                  <p className="frow-desc">All required fields present.</p>
                 ) : (
-                  <List listStyle="decimal" edge="flush" density="compact">
-                    {bundle.contract.acceptance_criteria.map((item) => (
-                      <Item key={item} label={item} />
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {bundle.contract.missing_fields.map((field) => (
+                      <span key={field} className="chip chip-quality mono">
+                        {field}
+                      </span>
                     ))}
-                  </List>
+                  </div>
                 )}
-              </Stack>
-            </Card>
+              </div>
+            </div>
+          </div>
 
-            <Card padding={4}>
-              <Stack gap={3}>
-                <Heading level={2}>Clarification Checklist & Constraints</Heading>
-                {bundle.readiness.clarification_checklist.length === 0 &&
-                bundle.contract.constraints.length === 0 ? (
-                  <Text type="supporting">Ready to implement with no open clarifications.</Text>
-                ) : (
-                  <List hasDividers edge="flush" density="compact">
-                    {bundle.readiness.clarification_checklist.map((item) => (
-                      <Item
-                        key={item}
-                        label={item}
-                        endContent={<Token label="ACTION" color="orange" size="sm" />}
-                      />
-                    ))}
-                    {bundle.contract.constraints.map((item) => (
-                      <Item
-                        key={item}
-                        label={item}
-                        endContent={<Token label="CONSTRAINT" color="blue" size="sm" />}
-                      />
-                    ))}
-                  </List>
-                )}
-              </Stack>
-            </Card>
-          </Grid>
-        </Stack>
+          <div className="dash-panel">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 className="dash-panel-title">Sanitized description</h2>
+              <CopyButton value={bundle.contract.description_clean} label="Copy" />
+            </div>
+            <CodeGutter code={bundle.contract.description_clean} />
+          </div>
+
+          <div className="dash-two-col">
+            <div className="dash-panel">
+              <h2 className="dash-panel-title">Acceptance criteria</h2>
+              {bundle.contract.acceptance_criteria.length === 0 ? (
+                <p className="frow-desc">No acceptance criteria extracted.</p>
+              ) : (
+                <ul className="gate-list">
+                  {bundle.contract.acceptance_criteria.map((item) => (
+                    <li key={item}>
+                      <span className="gate-m-ok" aria-hidden="true">
+                        +
+                      </span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="dash-panel">
+              <h2 className="dash-panel-title">Checklist and constraints</h2>
+              {bundle.readiness.clarification_checklist.length === 0 &&
+              bundle.contract.constraints.length === 0 ? (
+                <p className="frow-desc">Ready to implement with no open clarifications.</p>
+              ) : (
+                <div className="frow-list">
+                  {bundle.readiness.clarification_checklist.map((item) => (
+                    <div key={item} className="frow">
+                      <span className="frow-main frow-title">{item}</span>
+                      <span className="chip chip-quality">Action</span>
+                    </div>
+                  ))}
+                  {bundle.contract.constraints.map((item) => (
+                    <div key={item} className="frow">
+                      <span className="frow-main frow-title">{item}</span>
+                      <span className="chip chip-iris">Constraint</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </>
       )}
-    </Stack>
+    </div>
   );
 }

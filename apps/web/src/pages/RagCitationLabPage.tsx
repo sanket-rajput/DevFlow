@@ -1,21 +1,8 @@
-import { useState } from 'react';
-import {
-  Banner,
-  Button,
-  Card,
-  CodeBlock,
-  EmptyState,
-  Heading,
-  Item,
-  List,
-  Slider,
-  Stack,
-  Text,
-  TextInput,
-  Token,
-} from '@astryxdesign/core';
 import type { RagQueryResponse } from '@devflow/shared/schemas';
+import { useState } from 'react';
 import { queryRagLab } from '../api/devflowClient.js';
+import { CopyButton } from '../components/CopyButton.js';
+import { CodeGutter } from '../components/JsonHighlight.js';
 
 export function RagCitationLabPage() {
   const [question, setQuestion] = useState(
@@ -23,144 +10,161 @@ export function RagCitationLabPage() {
   );
   const [minScore, setMinScore] = useState(0.45);
   const [response, setResponse] = useState<RagQueryResponse | null>(null);
+  const [loading, setLoading] = useState(false);
 
   async function runQuery(targetQuestion: string, threshold: number) {
-    const result = await queryRagLab(targetQuestion, threshold);
-    setResponse(result);
+    setLoading(true);
+    try {
+      const result = await queryRagLab(targetQuestion, threshold);
+      setResponse(result);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
-    <Stack gap={5} padding={6}>
-      <Stack gap={1}>
-        <Heading level={1}>RAG Citation Lab</Heading>
-        <Text type="supporting">
+    <div className="ws-body">
+      <div className="ws-head">
+        <h1>RAG citation lab</h1>
+        <p>
           Test grounded Jira retrieval, similarity cutoffs, wrapped chunk text, and strict
           INSUFFICIENT_JIRA_CONTEXT abstention.
-        </Text>
-      </Stack>
+        </p>
+      </div>
 
-      <Card padding={4}>
-        <Stack gap={4}>
-          <TextInput
-            label="Follow-up Question"
-            value={question}
-            onChange={setQuestion}
-            onEnter={() => void runQuery(question, minScore)}
-            placeholder="Ask a question grounded in indexed Jira tickets"
-            hasClear
-            width="100%"
+      <div className="dash-panel">
+        <label htmlFor="rag-q" className="tile-label">
+          Follow up question
+        </label>
+        <input
+          id="rag-q"
+          className="inp"
+          type="text"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              void runQuery(question, minScore);
+            }
+          }}
+          placeholder="Ask a question grounded in indexed Jira tickets"
+        />
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <label htmlFor="rag-score" className="tile-label">
+              Minimum similarity threshold
+            </label>
+            <span className="mono" style={{ fontSize: 12, color: 'var(--ink)' }}>
+              {minScore.toFixed(2)}
+            </span>
+          </div>
+          <input
+            id="rag-score"
+            className="range-inp"
+            type="range"
+            min={0.1}
+            max={0.95}
+            step={0.05}
+            value={minScore}
+            onChange={(e) => setMinScore(Number(e.target.value))}
           />
+        </div>
 
-          <Stack gap={2}>
-            <Text type="supporting" hasTabularNumbers>
-              Minimum Similarity Threshold: {minScore.toFixed(2)}
-            </Text>
-            <Slider
-              label="Minimum similarity threshold"
-              isLabelHidden
-              min={0.1}
-              max={0.95}
-              step={0.05}
-              value={minScore}
-              onChange={(val: number) => setMinScore(val)}
-            />
-          </Stack>
-
-          <Stack direction="horizontal" gap={2} wrap="wrap">
-            <Button
-              label="Run Grounded Query"
-              variant="primary"
-              onClick={() => void runQuery(question, minScore)}
-            />
-            <Button
-              label="Test Abstention (Off-Topic)"
-              variant="secondary"
-              onClick={() => {
-                const offTopic = 'How do we configure Kubernetes cert-manager TLS issuers?';
-                setQuestion(offTopic);
-                void runQuery(offTopic, minScore);
-              }}
-            />
-          </Stack>
-        </Stack>
-      </Card>
+        <div className="dash-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={loading}
+            onClick={() => void runQuery(question, minScore)}
+          >
+            {loading ? 'Searching' : 'Run grounded query'}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={loading}
+            onClick={() => {
+              const offTopic = 'How do we configure Kubernetes cert-manager TLS issuers?';
+              setQuestion(offTopic);
+              void runQuery(offTopic, minScore);
+            }}
+          >
+            Test abstention
+          </button>
+        </div>
+      </div>
 
       {!response ? (
-        <EmptyState
-          title="No query executed yet"
-          description="Run a grounded query to inspect cosine scores and citations, or test abstention on an off-topic question."
-        />
+        <div className="empty-box">
+          <h3>No query executed yet</h3>
+          <p>Run a grounded query to inspect cosine scores and citations, or test abstention.</p>
+        </div>
       ) : response.status === 'INSUFFICIENT_JIRA_CONTEXT' ? (
-        <Stack gap={3}>
-          <Banner
-            status="warning"
-            title="INSUFFICIENT_JIRA_CONTEXT"
-            description={response.reason}
-          />
-          <EmptyState
-            title="Strict grounding gate abstained"
-            description={`Checked scope: projects [${response.checked_scope.allowed_projects.join(', ')}], groups [${response.checked_scope.allowed_groups.join(', ')}].`}
-          />
-        </Stack>
+        <div className="banner b-quality">
+          <div>
+            <h2 className="banner-title">INSUFFICIENT_JIRA_CONTEXT</h2>
+            <p className="banner-desc">
+              {response.reason} Checked projects: [
+              {response.checked_scope.allowed_projects.join(', ')}
+              ], groups: [{response.checked_scope.allowed_groups.join(', ')}].
+            </p>
+          </div>
+          <span className="chip chip-quality">Abstained</span>
+        </div>
       ) : (
-        <Stack gap={4}>
-          <Banner
-            status="success"
-            title={`Grounded OK: ${response.chunks.length} chunk(s) matched`}
-            description="All returned chunks exceeded the minimum similarity threshold within caller ACL scope."
-          />
+        <>
+          <div className="banner b-ok">
+            <div>
+              <h2 className="banner-title">Grounded match: {response.chunks.length} chunk(s)</h2>
+              <p className="banner-desc">
+                All returned chunks passed the minimum similarity threshold within caller ACL scope.
+              </p>
+            </div>
+            <span className="chip chip-ok">OK</span>
+          </div>
 
-          <Card padding={4}>
-            <Stack gap={3}>
-              <Heading level={2}>Citations</Heading>
-              <List hasDividers edge="flush" density="compact">
-                {response.citations.map((citation) => (
-                  <Item
-                    key={`${citation.issue_key}-${citation.source_id}`}
-                    label={citation.label}
-                    description={`source_id: ${citation.source_id}`}
-                  />
-                ))}
-              </List>
-            </Stack>
-          </Card>
+          <div className="dash-panel">
+            <h2 className="dash-panel-title">Citations</h2>
+            <div className="frow-list">
+              {response.citations.map((citation) => (
+                <div key={`${citation.issue_key}-${citation.source_id}`} className="frow">
+                  <div className="frow-main">
+                    <div className="frow-title mono">{citation.label}</div>
+                    <div className="frow-desc mono">source_id: {citation.source_id}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
 
-          <Stack gap={3}>
-            {response.chunks.map((chunk) => (
-              <Card key={chunk.id} padding={4}>
-                <Stack gap={3}>
-                  <Stack
-                    direction="horizontal"
-                    hAlign="between"
-                    vAlign="center"
-                    wrap="wrap"
-                    gap={2}
-                  >
-                    <Text weight="semibold">
-                      {chunk.issue_key} · {chunk.section} ({chunk.source_id})
-                    </Text>
-                    <Token
-                      label={`score ${(chunk.score ?? 0).toFixed(3)}`}
-                      color="green"
-                      size="sm"
-                    />
-                  </Stack>
-                  <CodeBlock
-                    code={chunk.content}
-                    language="plaintext"
-                    width="100%"
-                    isWrapped
-                    hasCopyButton
-                  />
-                  <Text type="supporting">
-                    ACL: {chunk.acl_groups.join(', ') || 'public'} · updated {chunk.updated_at}
-                  </Text>
-                </Stack>
-              </Card>
-            ))}
-          </Stack>
-        </Stack>
+          {response.chunks.map((chunk) => (
+            <div key={chunk.id} className="dash-panel">
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                }}
+              >
+                <span className="mono" style={{ fontSize: 13, fontWeight: 600 }}>
+                  {chunk.issue_key} / {chunk.section} ({chunk.source_id})
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span className="chip chip-ok mono">score {(chunk.score ?? 0).toFixed(3)}</span>
+                  <CopyButton value={chunk.content} label="Copy" />
+                </div>
+              </div>
+              <CodeGutter code={chunk.content} />
+              <span className="mono" style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>
+                ACL: {chunk.acl_groups.join(', ') || 'public'} · updated {chunk.updated_at}
+              </span>
+            </div>
+          ))}
+        </>
       )}
-    </Stack>
+    </div>
   );
 }

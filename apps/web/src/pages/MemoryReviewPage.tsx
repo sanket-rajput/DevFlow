@@ -1,4 +1,3 @@
-import { Button, Card, Divider, Heading, Item, List, Stack, Text, Token } from '@astryxdesign/core';
 import type { MemoryReviewSnapshot, ProposedJiraAction } from '../api/devflowClient.js';
 
 interface MemoryReviewPageProps {
@@ -6,114 +5,140 @@ interface MemoryReviewPageProps {
   onDecideProposal: (proposalId: string, decision: 'APPROVED' | 'REJECTED') => void;
 }
 
-function edgeColor(status: 'ACTIVE' | 'STALE_REVIEW' | 'SUPERSEDED'): 'green' | 'orange' | 'gray' {
+function edgeChipClass(status: 'ACTIVE' | 'STALE_REVIEW' | 'SUPERSEDED'): string {
   switch (status) {
     case 'ACTIVE':
-      return 'green';
+      return 'chip chip-ok';
     case 'STALE_REVIEW':
-      return 'orange';
+      return 'chip chip-quality';
     case 'SUPERSEDED':
-      return 'gray';
+      return 'chip chip-idle';
   }
 }
 
-function proposalColor(status: ProposedJiraAction['status']): 'blue' | 'green' | 'red' {
+function proposalChipClass(status: ProposedJiraAction['status']): string {
   switch (status) {
     case 'PENDING':
-      return 'blue';
+      return 'chip chip-iris';
     case 'APPROVED':
-      return 'green';
+      return 'chip chip-ok';
     case 'REJECTED':
-      return 'red';
+      return 'chip chip-tool';
   }
 }
 
 export function MemoryReviewPage({ memory, onDecideProposal }: MemoryReviewPageProps) {
   return (
-    <Stack gap={5} padding={6}>
-      <Stack gap={1}>
-        <Heading level={1}>Memory Review & Approval Queue</Heading>
-        <Text type="supporting">
-          Audit STALE_REVIEW memory edges, SUPERSEDES chains, and drafted Jira comment/transition
-          proposals before live write-back.
-        </Text>
-      </Stack>
+    <div className="ws-body">
+      <div className="ws-head">
+        <h1>Memory review and approval queue</h1>
+        <p>
+          Audit STALE_REVIEW memory edges, SUPERSEDES chains, and drafted Jira proposals before any
+          write back runs.
+        </p>
+      </div>
 
-      <Card padding={4}>
-        <Stack gap={3}>
-          <Heading level={2}>Graph-Reveal Memory Edges</Heading>
-          <List hasDividers edge="flush">
+      <div className="dash-panel">
+        <h2 className="dash-panel-title">Graph reveal memory edges</h2>
+        {memory.edges.length === 0 ? (
+          <p className="frow-desc">No memory edges recorded yet.</p>
+        ) : (
+          <div className="frow-list">
             {memory.edges.map((edge) => (
-              <Item
-                key={edge.id}
-                label={`${edge.edge_type}: ${edge.source_id.slice(0, 8)} → ${edge.target_id.slice(0, 12)}`}
-                description={`Updated ${edge.updated_at}`}
-                endContent={<Token label={edge.status} color={edgeColor(edge.status)} size="sm" />}
-              />
+              <div key={edge.id} className="frow">
+                <div className="frow-main">
+                  <div className="frow-title mono">
+                    {edge.edge_type}: {edge.source_id.slice(0, 8)} {'->'}{' '}
+                    {edge.target_id.slice(0, 12)}
+                  </div>
+                  <div className="frow-desc">Updated {edge.updated_at}</div>
+                </div>
+                <span className={edgeChipClass(edge.status)}>{edge.status}</span>
+              </div>
             ))}
-          </List>
-        </Stack>
-      </Card>
+          </div>
+        )}
+      </div>
 
-      <Card padding={4}>
-        <Stack gap={3}>
-          <Heading level={2}>Memory Nodes & Supersession Chains</Heading>
-          <List hasDividers edge="flush">
+      <div className="dash-panel">
+        <h2 className="dash-panel-title">Memory nodes and supersession chains</h2>
+        {memory.nodes.length === 0 ? (
+          <p className="frow-desc">No memory nodes recorded yet.</p>
+        ) : (
+          <div className="frow-list">
             {memory.nodes.map((node) => (
-              <Item
-                key={node.id}
-                label={`${node.issue_key} · ${node.kind}`}
-                description={`${node.summary} | tier: ${node.source_tier}${node.superseded_by ? ` | superseded by ${node.superseded_by.slice(0, 8)}` : ''}`}
-                endContent={
-                  <Token
-                    label={node.superseded_by ? 'SUPERSEDED' : node.source_tier}
-                    color={node.superseded_by ? 'gray' : 'blue'}
-                    size="sm"
-                  />
-                }
-              />
+              <div key={node.id} className="frow">
+                <div className="frow-main">
+                  <div className="frow-title">
+                    <span className="mono">{node.issue_key}</span> · {node.kind}
+                  </div>
+                  <div className="frow-desc">
+                    {node.summary} | tier: {node.source_tier}
+                    {node.superseded_by ? ` | superseded by ${node.superseded_by.slice(0, 8)}` : ''}
+                  </div>
+                </div>
+                <span className={`chip ${node.superseded_by ? 'chip-idle' : 'chip-iris'}`}>
+                  {node.superseded_by ? 'SUPERSEDED' : node.source_tier}
+                </span>
+              </div>
             ))}
-          </List>
-        </Stack>
-      </Card>
+          </div>
+        )}
+      </div>
 
-      <Card padding={4}>
-        <Stack gap={3}>
-          <Heading level={2}>Proposed Jira Write-Back Queue (Local Preview)</Heading>
-          <Stack gap={4}>
-            {memory.proposals.map((proposal, idx) => (
-              <Stack key={proposal.id} gap={3}>
-                {idx > 0 ? <Divider /> : null}
-                <Stack direction="horizontal" hAlign="between" vAlign="center" wrap="wrap" gap={2}>
-                  <Stack gap={1}>
-                    <Text weight="semibold">
-                      {proposal.issue_key} · {proposal.action_type}: {proposal.summary}
-                    </Text>
-                    <Text type="supporting">{proposal.body_preview}</Text>
-                  </Stack>
-                  <Token label={proposal.status} color={proposalColor(proposal.status)} size="sm" />
-                </Stack>
-                <Stack direction="horizontal" gap={2}>
-                  <Button
-                    label="Approve"
-                    variant="primary"
-                    size="sm"
-                    isDisabled={proposal.status !== 'PENDING'}
+      <div className="dash-panel">
+        <h2 className="dash-panel-title">Proposed Jira write back queue</h2>
+        {memory.proposals.length === 0 ? (
+          <p className="frow-desc">
+            No pending write back proposals. ENABLE_JIRA_WRITEBACK stays false by default.
+          </p>
+        ) : (
+          <div className="frow-list">
+            {memory.proposals.map((proposal) => (
+              <div key={proposal.id} className="frow" style={{ flexDirection: 'column' }}>
+                <div
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                  }}
+                >
+                  <div className="frow-main">
+                    <div className="frow-title">
+                      <span className="mono">{proposal.issue_key}</span> · {proposal.action_type}:{' '}
+                      {proposal.summary}
+                    </div>
+                    <div className="frow-desc">{proposal.body_preview}</div>
+                  </div>
+                  <span className={proposalChipClass(proposal.status)}>{proposal.status}</span>
+                </div>
+
+                <div className="dash-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={proposal.status !== 'PENDING'}
                     onClick={() => onDecideProposal(proposal.id, 'APPROVED')}
-                  />
-                  <Button
-                    label="Reject"
-                    variant="secondary"
-                    size="sm"
-                    isDisabled={proposal.status !== 'PENDING'}
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={proposal.status !== 'PENDING'}
                     onClick={() => onDecideProposal(proposal.id, 'REJECTED')}
-                  />
-                </Stack>
-              </Stack>
+                  >
+                    Reject
+                  </button>
+                </div>
+              </div>
             ))}
-          </Stack>
-        </Stack>
-      </Card>
-    </Stack>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

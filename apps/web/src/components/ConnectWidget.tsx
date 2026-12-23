@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { type KeyboardEvent, useState } from 'react';
 import { MCP_ENDPOINT } from '../data/sandboxFixtures.js';
 import { CopyButton } from './CopyButton.js';
+import { CodeGutter } from './JsonHighlight.js';
 
 type ClientId = 'claude' | 'chatgpt' | 'cursor' | 'vscode' | 'claude-code';
 type AuthVariant = 'oauth' | 'legacy';
@@ -96,12 +97,28 @@ export function ConnectWidget() {
   const isHostedConnector = client === 'claude' || client === 'chatgpt';
   const snippet = getSnippet(client, auth);
 
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, idx: number) {
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      const next = CLIENT_TABS[(idx + 1) % CLIENT_TABS.length];
+      if (next) {
+        setClient(next.id);
+      }
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      const prev = CLIENT_TABS[(idx - 1 + CLIENT_TABS.length) % CLIENT_TABS.length];
+      if (prev) {
+        setClient(prev.id);
+      }
+    }
+  }
+
   return (
     <section id="connect" className="section">
       <div className="container">
         <div className="section-header">
-          <span className="section-kicker">02 / Quick Setup</span>
-          <div className="section-heading-group">
+          <div>
+            <span className="section-coord">04 // CONNECT</span>
             <h2 className="section-title">Connect your AI tool via OAuth 2.1</h2>
             <p className="section-desc">
               Automatic RFC 9728 and RFC 8414 discovery with DCR and CIMD support. No manual client
@@ -110,36 +127,39 @@ export function ConnectWidget() {
           </div>
         </div>
 
-        <div className="connect-card">
-          <div className="connect-tabs" role="tablist" aria-label="AI client setup">
-            {CLIENT_TABS.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={client === tab.id}
-                className="connect-tab"
-                onClick={() => setClient(tab.id)}
-              >
-                {tab.label}
-              </button>
-            ))}
+        <div className="plate">
+          <div className="tabbar">
+            <div className="tabbar-tabs" role="tablist" aria-label="AI client setup">
+              {CLIENT_TABS.map((tab, idx) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={client === tab.id}
+                  className="ide-tab"
+                  onClick={() => setClient(tab.id)}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="connect-body" role="tabpanel">
+          <div className="connect-body" role="tabpanel" key={`${client}-${auth}`}>
             {isHostedConnector ? (
               <>
-                <div className="connect-top-row">
-                  <p className="connect-subtitle">
+                <div className="connect-top">
+                  <p className="section-desc" style={{ fontSize: 13.5 }}>
                     {client === 'claude'
-                      ? 'Open Settings, then Connectors, then add a custom connector in Claude.'
-                      : 'Open Settings, then Apps and Connectors, then add an MCP server in ChatGPT.'}
+                      ? 'Open Settings, open Connectors, and add a custom connector in Claude.'
+                      : 'Open Settings, open Apps and Connectors, and add an MCP server in ChatGPT.'}
                   </p>
                   <CopyButton value={MCP_ENDPOINT} label="Copy Server URL" />
                 </div>
 
-                <ol className="step-list">
-                  <li className="step-item">
+                <ol className="step-rows">
+                  <li>
                     <span className="step-num">01</span>
                     <div>
                       <div className="step-title">Open Connectors</div>
@@ -150,7 +170,7 @@ export function ConnectWidget() {
                       </div>
                     </div>
                   </li>
-                  <li className="step-item">
+                  <li>
                     <span className="step-num">02</span>
                     <div>
                       <div className="step-title">Paste the DevFlow MCP endpoint</div>
@@ -160,7 +180,7 @@ export function ConnectWidget() {
                       </div>
                     </div>
                   </li>
-                  <li className="step-item">
+                  <li>
                     <span className="step-num">03</span>
                     <div>
                       <div className="step-title">Approve Jira access once</div>
@@ -180,17 +200,16 @@ export function ConnectWidget() {
               </>
             ) : (
               <>
-                <div className="connect-top-row">
-                  <p className="connect-subtitle">
+                <div className="connect-top">
+                  <p className="section-desc" style={{ fontSize: 13.5 }}>
                     Use OAuth 2.1 for browser sign in, or switch to Legacy BYOK headers for headless
-                    CLI scripts.
+                    CLI workflows.
                   </p>
-                  <div className="segmented" role="tablist" aria-label="Authentication mode">
+                  <div className="seg" role="tablist" aria-label="Authentication mode">
                     <button
                       type="button"
                       role="tab"
                       aria-selected={auth === 'oauth'}
-                      className="seg-btn"
                       onClick={() => setAuth('oauth')}
                     >
                       OAuth 2.1
@@ -199,7 +218,6 @@ export function ConnectWidget() {
                       type="button"
                       role="tab"
                       aria-selected={auth === 'legacy'}
-                      className="seg-btn"
                       onClick={() => setAuth('legacy')}
                     >
                       Legacy BYOK
@@ -207,14 +225,12 @@ export function ConnectWidget() {
                   </div>
                 </div>
 
-                <div className="code-block-wrap">
-                  <div className="code-block-header">
+                <div className="code-wrap">
+                  <div className="code-head">
                     <span>{snippet.title}</span>
                     <CopyButton value={snippet.code} label="Copy snippet" />
                   </div>
-                  <pre className="code-pre">
-                    <code>{snippet.code}</code>
-                  </pre>
+                  <CodeGutter code={snippet.code} />
                 </div>
 
                 <p className="connect-note">

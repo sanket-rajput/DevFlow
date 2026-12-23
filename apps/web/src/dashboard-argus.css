@@ -1,0 +1,524 @@
+/* Argus 3-column flush IDE shell for /dashboard/*
+ * Shares root Light/Dark neutral greyscale tokens + --iris accent from index.css.
+ */
+
+.ide-app {
+  display: grid;
+  grid-template-columns: 46px 232px minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--void);
+  color: var(--ink);
+}
+
+/* 46px Icon Rail */
+.irail {
+  background: var(--rail);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0 12px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.irail-top,
+.irail-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.irail-brand {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-ctl);
+  background: var(--iris);
+  color: var(--on-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+.irail-brand svg {
+  width: 16px;
+  height: 16px;
+}
+
+.irail-btn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-ctl);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
+}
+
+.irail-btn:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.irail-btn.active {
+  background: var(--iris-dim);
+  color: var(--iris-bright);
+  border-color: var(--iris-line);
+}
+
+.irail-btn.active::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--iris);
+}
+
+/* 232px Explorer Sidebar */
+.explorer {
+  background: var(--ex);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+.ex-head {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ex-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.ex-sub {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+.ex-section {
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ex-label {
+  padding: 0 8px 6px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-4);
+}
+
+.ex-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
+}
+
+.ex-nav-item:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.ex-nav-item.active {
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line-2);
+}
+
+.ex-count {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: var(--r-chip);
+  background: var(--fill-subtle);
+  color: var(--ink-2);
+}
+
+.ex-count.warn {
+  background: var(--quality-dim);
+  color: var(--quality);
+  border: 1px solid var(--quality-line);
+}
+
+.ex-meta {
+  padding: 12px 14px;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* Workspace */
+.ws {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--void);
+}
+
+.ws-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 20px;
+  background: var(--overlay);
+  border-bottom: 1px solid var(--line);
+}
+
+.ws-top-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ws-crumb {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ws-mobile-tabs {
+  display: none;
+  border-bottom: 1px solid var(--line);
+  background: var(--ex);
+  overflow-x: auto;
+}
+
+.ws-body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  animation: wsIn var(--med) var(--ease);
+}
+
+.ws-head h1 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.ws-head p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+/* Dashboard Flush Hairline Components */
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-panel);
+  background: var(--line);
+  gap: 1px;
+  overflow: hidden;
+}
+
+.tile-grid.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tile {
+  background: var(--panel);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tile-label {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.tile-value {
+  font-family: var(--mono);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-panel {
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-panel);
+  background: var(--panel);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.dash-panel-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.meter {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--fill-subtle);
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--ok);
+  transition: width 320ms var(--ease);
+}
+
+.meter-fill.warn {
+  background: var(--quality);
+}
+
+.frow-list {
+  border-top: 1px solid var(--line);
+}
+
+.frow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+
+.frow-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.frow-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.frow-desc {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.inp {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line-2);
+  background: var(--void);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  min-width: 0;
+  width: 100%;
+  transition: border-color var(--fast) var(--ease);
+}
+
+.inp:focus {
+  outline: none;
+  border-color: var(--iris);
+}
+
+.inp-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.range-inp {
+  width: 100%;
+  accent-color: var(--iris);
+  cursor: pointer;
+}
+
+.empty-box {
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r-panel);
+  padding: 28px 20px;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.empty-box h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.empty-box p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.fixture-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fixture-chip {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--r-chip);
+  border: 1px solid var(--line-2);
+  background: var(--void);
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    border-color var(--fast) var(--ease),
+    color var(--fast) var(--ease),
+    background-color var(--fast) var(--ease);
+}
+
+.fixture-chip:hover {
+  color: var(--ink);
+  border-color: var(--line-3);
+}
+
+.fixture-chip.active {
+  background: var(--iris-dim);
+  border-color: var(--iris-line);
+  color: var(--iris-bright);
+}
+
+.dash-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.dash-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 1080px) {
+  .tile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .ide-app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .irail,
+  .explorer {
+    display: none;
+  }
+
+  .ws-mobile-tabs {
+    display: flex;
+  }
+
+  .dash-two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ws-body {
+    padding: 16px;
+  }
+
+  .ws-top {
+    padding: 0 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .tile-grid,
+  .tile-grid.two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inp-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

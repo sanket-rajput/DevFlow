@@ -1,40 +1,28 @@
-import {
-  Banner,
-  Card,
-  Grid,
-  Heading,
-  Item,
-  List,
-  ProgressBar,
-  Section,
-  Stack,
-  StatusDot,
-  Text,
-  Token,
-} from '@astryxdesign/core';
 import type { OverviewSnapshot, TelemetryEvent } from '../api/devflowClient.js';
 
 interface OverviewPageProps {
   snapshot: OverviewSnapshot | null;
 }
 
-function eventStatusColor(status: TelemetryEvent['status']): 'green' | 'blue' | 'orange' {
+function eventChipClass(status: TelemetryEvent['status']): string {
   switch (status) {
     case 'INDEXED':
-      return 'green';
+      return 'chip chip-ok';
     case 'DEDUPED':
-      return 'blue';
+      return 'chip chip-iris';
     case 'STALE_MARKED':
-      return 'orange';
+      return 'chip chip-quality';
   }
 }
 
 export function OverviewPage({ snapshot }: OverviewPageProps) {
   if (!snapshot) {
     return (
-      <Section padding={6}>
-        <Text type="supporting">Loading DevFlow telemetry snapshot...</Text>
-      </Section>
+      <div className="ws-body">
+        <p className="mono" style={{ color: 'var(--ink-3)', fontSize: 12 }}>
+          Loading telemetry snapshot...
+        </p>
+      </div>
     );
   }
 
@@ -43,107 +31,109 @@ export function OverviewPage({ snapshot }: OverviewPageProps) {
     totalEdges > 0 ? Math.round((snapshot.active_memory_nodes / totalEdges) * 100) : 100;
 
   return (
-    <Stack gap={5} padding={6}>
-      <Stack gap={1}>
-        <Heading level={1}>Telemetry Overview</Heading>
-        <Text type="supporting">
-          Live ingestion lag, grounded pgvector index health, and progressive memory freshness.
-        </Text>
-      </Stack>
+    <div className="ws-body">
+      <div className="ws-head">
+        <h1>Telemetry overview</h1>
+        <p>Ingestion lag, grounded pgvector index health, and progressive memory freshness.</p>
+      </div>
 
       {snapshot.mode === 'offline' ? (
-        <Banner
-          status="info"
-          title="Offline Snapshot Mode"
-          description="Worker (:3002) and MCP HTTP (:3001) health endpoints are unreachable. Showing deterministic local fixture telemetry."
-        />
+        <div className="banner b-quality">
+          <div>
+            <h2 className="banner-title">Offline snapshot mode</h2>
+            <p className="banner-desc">
+              Worker and MCP health endpoints are unreachable from this browser session. Displaying
+              deterministic local fixture telemetry.
+            </p>
+          </div>
+          <span className="chip chip-quality">Sample data</span>
+        </div>
       ) : null}
 
-      <Grid columns={{ minWidth: 200, max: 4 }} gap={4}>
-        <Card padding={4}>
-          <Stack gap={2}>
-            <Text type="supporting">Sync Lag</Text>
-            <Text type="display-2" hasTabularNumbers>
-              {snapshot.sync_lag_seconds}s
-            </Text>
-            <Stack direction="horizontal" gap={2} vAlign="center">
-              <StatusDot
-                variant={snapshot.webhook_health === 'HEALTHY' ? 'success' : 'warning'}
-                label={snapshot.webhook_health}
-              />
-              <Text type="supporting">Webhook: {snapshot.webhook_health}</Text>
-            </Stack>
-          </Stack>
-        </Card>
+      <div className="tile-grid">
+        <div className="tile">
+          <span className="tile-label">Sync lag</span>
+          <span className="tile-value">{snapshot.sync_lag_seconds}s</span>
+          <span className={`stat ${snapshot.webhook_health === 'HEALTHY' ? 'ok' : 'warn'}`}>
+            <i aria-hidden="true" />
+            <span>Webhook {snapshot.webhook_health}</span>
+          </span>
+        </div>
 
-        <Card padding={4}>
-          <Stack gap={2}>
-            <Text type="supporting">Indexed Issues</Text>
-            <Text type="display-2" hasTabularNumbers>
-              {snapshot.indexed_issues}
-            </Text>
-            <Text type="supporting">{snapshot.indexed_chunks} pgvector chunks (384-dim)</Text>
-          </Stack>
-        </Card>
+        <div className="tile">
+          <span className="tile-label">Indexed issues</span>
+          <span className="tile-value">{snapshot.indexed_issues}</span>
+          <span className="tile-label mono">{snapshot.indexed_chunks} pgvector chunks</span>
+        </div>
 
-        <Card padding={4}>
-          <Stack gap={2}>
-            <Text type="supporting">Active Memory Nodes</Text>
-            <Text type="display-2" hasTabularNumbers>
-              {snapshot.active_memory_nodes}
-            </Text>
-            <Text type="supporting">
-              MCP server: {snapshot.mcp_health === 'HEALTHY' ? 'Connected' : 'Offline preview'}
-            </Text>
-          </Stack>
-        </Card>
+        <div className="tile">
+          <span className="tile-label">Active memory nodes</span>
+          <span className="tile-value">{snapshot.active_memory_nodes}</span>
+          <span className={`stat ${snapshot.mcp_health === 'HEALTHY' ? 'ok' : 'warn'}`}>
+            <i aria-hidden="true" />
+            <span>{snapshot.mcp_health === 'HEALTHY' ? 'MCP connected' : 'Offline preview'}</span>
+          </span>
+        </div>
 
-        <Card padding={4}>
-          <Stack gap={2}>
-            <Text type="supporting">Stale Review Edges</Text>
-            <Text type="display-2" hasTabularNumbers>
-              {snapshot.stale_memory_edges}
-            </Text>
-            <Token
-              label={snapshot.stale_memory_edges > 0 ? 'REVIEW REQUIRED' : 'ALL FRESH'}
-              color={snapshot.stale_memory_edges > 0 ? 'orange' : 'green'}
-              size="sm"
-            />
-          </Stack>
-        </Card>
-      </Grid>
+        <div className="tile">
+          <span className="tile-label">Stale review edges</span>
+          <span className="tile-value">{snapshot.stale_memory_edges}</span>
+          <span
+            className={`chip ${snapshot.stale_memory_edges > 0 ? 'chip-quality' : 'chip-ok'}`}
+            style={{ width: 'fit-content' }}
+          >
+            {snapshot.stale_memory_edges > 0 ? 'Review required' : 'All fresh'}
+          </span>
+        </div>
+      </div>
 
-      <Card padding={4}>
-        <Stack gap={3}>
-          <Heading level={2}>Memory Freshness Ratio</Heading>
-          <ProgressBar
-            label="Active vs STALE_REVIEW memory nodes"
-            value={freshMemoryPct}
-            max={100}
-            hasValueLabel
-            variant={freshMemoryPct >= 75 ? 'success' : 'warning'}
+      <div className="dash-panel">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h2 className="dash-panel-title">Memory freshness ratio</h2>
+          <span className="mono" style={{ fontSize: 12, color: 'var(--ink-2)' }}>
+            {freshMemoryPct}%
+          </span>
+        </div>
+        <div
+          className="meter"
+          role="progressbar"
+          aria-valuenow={freshMemoryPct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Active versus stale memory nodes"
+        >
+          <div
+            className={`meter-fill${freshMemoryPct < 75 ? ' warn' : ''}`}
+            style={{ width: `${freshMemoryPct}%` }}
           />
-          <Text type="supporting">Last watermark: {snapshot.last_synced_at}</Text>
-        </Stack>
-      </Card>
+        </div>
+        <span className="mono" style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>
+          Last watermark: {snapshot.last_synced_at}
+        </span>
+      </div>
 
-      <Card padding={4}>
-        <Stack gap={3}>
-          <Heading level={2}>Recent Webhook & Sync Events</Heading>
-          <List hasDividers edge="flush">
+      <div className="dash-panel">
+        <h2 className="dash-panel-title">Recent webhook and sync events</h2>
+        {snapshot.recent_events.length === 0 ? (
+          <p className="frow-desc">No sync events recorded yet.</p>
+        ) : (
+          <div className="frow-list">
             {snapshot.recent_events.map((event) => (
-              <Item
-                key={event.id}
-                label={`${event.issue_key}: ${event.event_type}`}
-                description={`${event.detail} (${event.timestamp})`}
-                endContent={
-                  <Token label={event.status} color={eventStatusColor(event.status)} size="sm" />
-                }
-              />
+              <div key={event.id} className="frow">
+                <div className="frow-main">
+                  <div className="frow-title mono">
+                    {event.issue_key}: {event.event_type}
+                  </div>
+                  <div className="frow-desc">
+                    {event.detail} ({event.timestamp})
+                  </div>
+                </div>
+                <span className={eventChipClass(event.status)}>{event.status}</span>
+              </div>
             ))}
-          </List>
-        </Stack>
-      </Card>
-    </Stack>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
