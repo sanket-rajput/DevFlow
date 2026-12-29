@@ -1,13 +1,11 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
-import { type GateStepSpec, SANDBOX_TICKETS } from '../data/sandboxFixtures.js';
-import {
-  AlertTriangleIcon,
-  CheckCircleIcon,
-  ClockIcon,
-  ReplayIcon,
-  SkipIcon,
-  XCircleIcon,
-} from './Icons.js';
+import { type GateStepSpec, SANDBOX_TICKETS, type SandboxTicket } from '../data/sandboxFixtures.js';
+import { AlertTriangleIcon, CheckCircleIcon, ClockIcon, SkipIcon, XCircleIcon } from './Icons.js';
+
+interface LiveGateGraphProps {
+  selectedKey?: SandboxTicket['key'];
+  onSelectKey?: (key: SandboxTicket['key']) => void;
+}
 
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -32,14 +30,26 @@ function stepIcon(visualState: 'pending' | 'active' | GateStepSpec['status']) {
   return <SkipIcon />;
 }
 
-export function LiveGateGraph() {
-  const [selectedIndex, setSelectedIndex] = useState(0);
+export function LiveGateGraph({ selectedKey, onSelectKey }: LiveGateGraphProps) {
+  const [internalKey, setInternalKey] = useState<SandboxTicket['key']>('KAN-5');
   const [hasEnteredView, setHasEnteredView] = useState(false);
   const [revealCount, setRevealCount] = useState(() => (prefersReducedMotion() ? 4 : 0));
-  const [replayNonce, setReplayNonce] = useState(0);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
+  const activeKey = selectedKey ?? internalKey;
+  const selectedIndex = Math.max(
+    0,
+    SANDBOX_TICKETS.findIndex((item) => item.key === activeKey),
+  );
   const ticket = SANDBOX_TICKETS[selectedIndex] ?? SANDBOX_TICKETS[0];
+
+  function selectKey(key: SandboxTicket['key']) {
+    if (onSelectKey) {
+      onSelectKey(key);
+    } else {
+      setInternalKey(key);
+    }
+  }
 
   useEffect(() => {
     const el = cardRef.current;
@@ -68,7 +78,6 @@ export function LiveGateGraph() {
       setRevealCount(ticket.steps.length);
       return;
     }
-
     setRevealCount(0);
     let step = 0;
     const timer = window.setInterval(() => {
@@ -77,10 +86,9 @@ export function LiveGateGraph() {
       if (step >= ticket.steps.length) {
         window.clearInterval(timer);
       }
-    }, 600);
-
+    }, 460);
     return () => window.clearInterval(timer);
-  }, [hasEnteredView, selectedIndex, replayNonce, ticket]);
+  }, [hasEnteredView, selectedIndex, ticket]);
 
   if (!ticket) {
     return null;
@@ -89,19 +97,25 @@ export function LiveGateGraph() {
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, idx: number) {
     if (event.key === 'ArrowRight') {
       event.preventDefault();
-      setSelectedIndex((idx + 1) % SANDBOX_TICKETS.length);
+      const next = SANDBOX_TICKETS[(idx + 1) % SANDBOX_TICKETS.length];
+      if (next) {
+        selectKey(next.key);
+      }
     } else if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      setSelectedIndex((idx - 1 + SANDBOX_TICKETS.length) % SANDBOX_TICKETS.length);
+      const prev = SANDBOX_TICKETS[(idx - 1 + SANDBOX_TICKETS.length) % SANDBOX_TICKETS.length];
+      if (prev) {
+        selectKey(prev.key);
+      }
     }
   }
 
   const verdictChip =
     ticket.readiness === 'READY'
-      ? 'chip chip-ok'
+      ? 'chip chip-ok state-shift'
       : ticket.readiness === 'BLOCKED'
-        ? 'chip chip-tool'
-        : 'chip chip-quality';
+        ? 'chip chip-tool state-shift'
+        : 'chip chip-quality state-shift';
 
   return (
     <div ref={cardRef} className="gwrap" aria-label="Live readiness gate trace">
@@ -114,7 +128,7 @@ export function LiveGateGraph() {
               role="tab"
               aria-selected={idx === selectedIndex}
               className="gbar-tab"
-              onClick={() => setSelectedIndex(idx)}
+              onClick={() => selectKey(item.key)}
               onKeyDown={(e) => handleTabKeyDown(e, idx)}
             >
               {item.key}
@@ -122,29 +136,13 @@ export function LiveGateGraph() {
           ))}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className={verdictChip}>
-            <span className="dot" aria-hidden="true" />
-            <span>{ticket.readiness}</span>
-          </span>
-          <button
-            type="button"
-            className="btn btn-icon btn-sm"
-            onClick={() => setReplayNonce((n) => n + 1)}
-            aria-label={`Replay gate animation for ${ticket.key}`}
-            title="Replay sequence"
-          >
-            <ReplayIcon />
-          </button>
-        </div>
+        <span key={ticket.key} className={verdictChip}>
+          <span className="dot" aria-hidden="true" />
+          <span>{ticket.readiness === 'READY' ? 'PASS' : ticket.readiness}</span>
+        </span>
       </div>
 
-      <div className="gcanvas" role="tabpanel" aria-label={`${ticket.key} gate execution graph`}>
-        <span className="gtick tl" aria-hidden="true" />
-        <span className="gtick tr" aria-hidden="true" />
-        <span className="gtick bl" aria-hidden="true" />
-        <span className="gtick br" aria-hidden="true" />
-
+      <div className="gcanvas-clean" role="tabpanel" aria-label={`${ticket.key} gate verdict`}>
         <div className="gate-flow">
           {ticket.steps.map((step, idx) => {
             const isRevealed = idx < revealCount;
@@ -168,35 +166,39 @@ export function LiveGateGraph() {
                         ? ' is-skipped'
                         : '';
 
-            const lineClass =
-              step.status === 'skipped' && isRevealed ? 'skipped' : isActive ? 'active' : undefined;
-
             return (
               <div key={step.id} className="gate-step-wrap">
                 {idx > 0 ? (
-                  <svg className="gate-connector" viewBox="0 0 24 20" aria-hidden="true">
-                    <line x1="12" y1="0" x2="12" y2="20" className={lineClass} />
+                  <svg className="gate-connector" viewBox="0 0 24 16" aria-hidden="true">
+                    <line
+                      x1="12"
+                      y1="0"
+                      x2="12"
+                      y2="16"
+                      className={
+                        step.status === 'skipped' && isRevealed
+                          ? 'skipped'
+                          : isActive
+                            ? 'active'
+                            : undefined
+                      }
+                    />
                     {step.status !== 'skipped' ? (
                       <circle
                         cx="12"
                         cy="0"
-                        r="3"
+                        r="2.8"
                         className="gate-packet"
-                        style={{ animationDelay: `${idx * 0.28}s` }}
+                        style={{ animationDelay: `${idx * 0.25}s` }}
                       />
                     ) : null}
                   </svg>
                 ) : null}
 
-                <div className={`gnode${stateClass}`}>
+                <div className={`gnode gnode-slim${stateClass}`}>
                   <div className="gnode-main">
                     <span className="gnode-ico">{stepIcon(visualState)}</span>
-                    <div style={{ minWidth: 0 }}>
-                      <div className="gnode-name">
-                        {step.id} {step.name}
-                      </div>
-                      <div className="gnode-detail">{step.detail}</div>
-                    </div>
+                    <span className="gnode-name">{step.name}</span>
                   </div>
                   <span className="gtool">{step.tool}</span>
                 </div>
@@ -204,28 +206,11 @@ export function LiveGateGraph() {
             );
           })}
         </div>
-      </div>
 
-      <div className="glegend">
-        <div className="glegend-items">
-          <span className="glegend-key">
-            <span className="glegend-swatch ok" aria-hidden="true" />
-            Passed
-          </span>
-          <span className="glegend-key">
-            <span className="glegend-swatch blocked" aria-hidden="true" />
-            Blocked
-          </span>
-          <span className="glegend-key">
-            <span className="glegend-swatch ambiguous" aria-hidden="true" />
-            Ambiguous
-          </span>
-          <span className="glegend-key">
-            <span className="glegend-swatch skipped" aria-hidden="true" />
-            Skipped
-          </span>
+        <div className="verdict-footer-bar mono">
+          <span>{ticket.gateAction}</span>
+          <span className="verdict-meta">{ticket.jiraStatus}</span>
         </div>
-        <span className="mono">Sample from Jira KAN</span>
       </div>
     </div>
   );

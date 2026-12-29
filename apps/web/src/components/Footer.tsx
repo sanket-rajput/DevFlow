@@ -1,29 +1,35 @@
-import { GITHUB_URL } from '../data/sandboxFixtures.js';
+import { GITHUB_URL, STATUS_TICKER_ITEMS } from '../data/sandboxFixtures.js';
 import { DevFlowMark } from './Icons.js';
 
 export function Footer() {
   return (
     <footer className="footer">
-      <div className="container footer-inner">
+      <div className="container footer-clean">
         <div className="footer-brand">
-          <span className="brand-mark" style={{ width: 20, height: 20 }}>
+          <span className="brand-mark" style={{ width: 22, height: 22 }}>
             <DevFlowMark />
           </span>
-          <span>DevFlow MCP · Read only by default</span>
+          <span>DevFlow</span>
+        </div>
+
+        <div className="footer-ticker-inline mono" aria-label="Operational status">
+          {STATUS_TICKER_ITEMS.slice(0, 3).map((item) => (
+            <span key={item.label} className="ticker-item">
+              <span className={`tele-dot ${item.tone}`} aria-hidden="true" />
+              <span>{item.value}</span>
+            </span>
+          ))}
         </div>
 
         <div className="footer-links">
-          <a href="/.well-known/oauth-protected-resource/mcp" className="footer-link">
-            protected-resource
+          <a href="/docs" className="footer-link">
+            docs
           </a>
-          <a href="/.well-known/oauth-authorization-server" className="footer-link">
-            auth-server
+          <a href="/.well-known/oauth-protected-resource/mcp" className="footer-link">
+            oauth
           </a>
           <a href="/mcp/health" className="footer-link">
-            /mcp/health
-          </a>
-          <a href="#tour" className="footer-link">
-            product-tour
+            health
           </a>
           <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="footer-link">
             GitHub

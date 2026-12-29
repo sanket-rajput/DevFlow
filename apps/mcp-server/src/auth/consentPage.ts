@@ -58,28 +58,28 @@ export function renderConsentPage(params: ConsentPageParams): string {
   <style>
     :root {
       color-scheme: light;
-      --void: #f4f5ef;
-      --panel: #f9faf5;
-      --raised: #e7ebdf;
-      --line: #d4dacb;
-      --line-2: #c2cab8;
-      --ink: #1f2722;
-      --ink-2: #48544c;
-      --ink-3: #5b675f;
-      --lime-ink: #1b2a0f;
-      --lime-line: rgba(94, 134, 24, 0.42);
+      --void: #f8f4ee;
+      --panel: #fdfaf6;
+      --raised: #ece3d7;
+      --line: #ded2c4;
+      --line-2: #cfc0b0;
+      --ink: #221f1c;
+      --ink-2: #4a4540;
+      --ink-3: #635c56;
+      --lime-ink: #102728;
+      --lime-line: rgba(45, 118, 116, 0.55);
       --lime-pattern:
-        repeating-linear-gradient(-45deg, rgba(27, 42, 15, 0.1) 0px, rgba(27, 42, 15, 0.1) 1.5px, transparent 1.5px, transparent 8px),
-        linear-gradient(135deg, #d8f798 0%, #c1ef6c 55%, #b1e650 100%);
-      --silver-ink: #222930;
-      --silver-line: rgba(115, 126, 138, 0.45);
-      --silver-grad: linear-gradient(125deg, #a8b1bc 0%, #e6eaef 26%, #bdc5cf 48%, #f6f8fa 62%, #9aa4b0 85%, #d8dee4 100%);
-      --ok: #2c7a5b;
-      --ok-bg: #d9f3e6;
-      --ok-line: rgba(44, 122, 91, 0.36);
-      --tool: #a53c36;
-      --tool-bg: #fadcd9;
-      --tool-line: rgba(165, 60, 54, 0.38);
+        repeating-linear-gradient(-45deg, rgba(16, 39, 40, 0.11) 0px, rgba(16, 39, 40, 0.11) 1.5px, transparent 1.5px, transparent 8px),
+        linear-gradient(135deg, #6ec4c2 0%, #53b0ae 58%, #479e9c 100%);
+      --silver-ink: #162030;
+      --silver-line: rgba(85, 112, 160, 0.45);
+      --silver-grad: linear-gradient(125deg, #859dc9 0%, #bdcce6 26%, #92a8d1 48%, #ced9ec 64%, #7f97c4 86%, #adc0e0 100%);
+      --ok: #1d6b69;
+      --ok-bg: #dff1f0;
+      --ok-line: rgba(29, 107, 105, 0.4);
+      --tool: #8f3437;
+      --tool-bg: #f7cac9;
+      --tool-line: rgba(143, 52, 55, 0.4);
       --display: 'Bricolage Grotesque', 'Space Grotesk', system-ui, sans-serif;
       --serif: 'Instrument Serif', Georgia, serif;
       --sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', sans-serif;
@@ -92,46 +92,47 @@ export function renderConsentPage(params: ConsentPageParams): string {
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme='light']) {
         color-scheme: dark;
-        --void: #1a201b;
-        --panel: #212823;
-        --raised: #29322b;
-        --line: #2e3830;
-        --line-2: #3b473e;
-        --ink: #ecf0e9;
-        --ink-2: #bcc7be;
-        --ink-3: #929f95;
-        --ok: #8adcb5;
-        --ok-bg: rgba(138, 220, 181, 0.14);
-        --ok-line: rgba(138, 220, 181, 0.4);
-        --tool: #f4a49d;
-        --tool-bg: rgba(244, 164, 157, 0.14);
-        --tool-line: rgba(244, 164, 157, 0.42);
+        --void: #181c22;
+        --panel: #20262e;
+        --raised: #272e38;
+        --line: #2d3540;
+        --line-2: #3b4552;
+        --ink: #f3ede4;
+        --ink-2: #decdbe;
+        --ink-3: #aba197;
+        --ok: #78cdcb;
+        --ok-bg: rgba(83, 176, 174, 0.16);
+        --ok-line: rgba(83, 176, 174, 0.42);
+        --tool: #f7cac9;
+        --tool-bg: rgba(247, 202, 201, 0.14);
+        --tool-line: rgba(247, 202, 201, 0.42);
       }
     }
     :root[data-theme='dark'] {
       color-scheme: dark;
-      --void: #1a201b;
-      --panel: #212823;
-      --raised: #29322b;
-      --line: #2e3830;
-      --line-2: #3b473e;
-      --ink: #ecf0e9;
-      --ink-2: #bcc7be;
-      --ink-3: #929f95;
-      --ok: #8adcb5;
-      --ok-bg: rgba(138, 220, 181, 0.14);
-      --ok-line: rgba(138, 220, 181, 0.4);
-      --tool: #f4a49d;
-      --tool-bg: rgba(244, 164, 157, 0.14);
-      --tool-line: rgba(244, 164, 157, 0.42);
+      --void: #181c22;
+      --panel: #20262e;
+      --raised: #272e38;
+      --line: #2d3540;
+      --line-2: #3b4552;
+      --ink: #f3ede4;
+      --ink-2: #decdbe;
+      --ink-3: #aba197;
+      --ok: #78cdcb;
+      --ok-bg: rgba(83, 176, 174, 0.16);
+      --ok-line: rgba(83, 176, 174, 0.42);
+      --tool: #f7cac9;
+      --tool-bg: rgba(247, 202, 201, 0.14);
+      --tool-line: rgba(247, 202, 201, 0.42);
     }
     *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
       background:
-        radial-gradient(520px 320px at 80% 18%, rgba(200, 242, 121, 0.2), transparent 70%),
-        radial-gradient(460px 280px at 18% 82%, rgba(207, 214, 222, 0.22), transparent 70%),
+        radial-gradient(520px 320px at 80% 18%, rgba(83, 176, 174, 0.2), transparent 70%),
+        radial-gradient(460px 280px at 18% 82%, rgba(247, 202, 201, 0.28), transparent 70%),
+        radial-gradient(420px 240px at 50% 0%, rgba(146, 168, 209, 0.22), transparent 70%),
         var(--void);
       color: var(--ink);
       font-family: var(--sans);
@@ -312,7 +313,7 @@ export function renderConsentPage(params: ConsentPageParams): string {
       border: 1px solid var(--lime-line);
       background: var(--lime-pattern);
       color: var(--lime-ink);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 240, 0.72), 0 8px 18px -10px rgba(173, 224, 72, 0.55);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 250, 0.55), 0 8px 18px -10px rgba(83, 176, 174, 0.55);
       transition: transform 140ms var(--ease);
     }
     .btn-primary:hover, button:hover { transform: translateY(-1px); }
@@ -351,7 +352,7 @@ export function renderConsentPage(params: ConsentPageParams): string {
       font-family: var(--mono);
     }
     input::placeholder { color: var(--ink-3); }
-    input:focus { border-color: var(--lime-line); outline: none; box-shadow: 0 0 0 3px rgba(200, 242, 121, 0.28); }
+    input:focus { border-color: var(--lime-line); outline: none; box-shadow: 0 0 0 3px rgba(83, 176, 174, 0.28); }
     button { margin-top: 18px; }
     .footer-note {
       margin: 16px 0 0;
@@ -388,7 +389,7 @@ export function renderConsentPage(params: ConsentPageParams): string {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
             <rect x="4" y="4" width="3.5" height="16" fill="currentColor" />
             <path d="M10.5 6H13.5C17.09 6 20 8.686 20 12C20 15.314 17.09 18 13.5 18H10.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="square" />
-            <circle cx="13.2" cy="12" r="2.2" fill="#E8ECEF" stroke="currentColor" stroke-width="0.9" />
+            <circle cx="13.2" cy="12" r="2.2" fill="#F7CAC9" stroke="currentColor" stroke-width="0.9" />
           </svg>
         </span>
         <span>DevFlow</span>

@@ -218,16 +218,11 @@ export function ExplainerSection() {
   return (
     <section ref={sectionRef} id="tour" className="section">
       <div className="container">
-        <div className="section-header">
-          <div>
-            <span className="section-coord">01 // PRODUCT TOUR</span>
-            <h2 className="section-title">Watch DevFlow save credits in 40 seconds</h2>
-            <p className="section-desc">
-              See how the readiness gate halts blocked tickets early, trims repeated Jira context,
-              and keeps your coding agent grounded in cited requirements.
-            </p>
-          </div>
-          <span className="sample-note">Narrated · 40s HD</span>
+        <div className="section-head-slim">
+          <h2 className="section-title-slim">
+            Watch in <em>40 seconds.</em>
+          </h2>
+          <span className="sample-note">Narrated HD</span>
         </div>
 
         <div className="video-shell">

@@ -1,41 +1,72 @@
-import { type KeyboardEvent, useState } from 'react';
-import { MCP_ENDPOINT } from '../data/sandboxFixtures.js';
+import { useState } from 'react';
+import { MCP_ENDPOINT, MCP_TOOL_INDEX } from '../data/sandboxFixtures.js';
 import { CopyButton } from './CopyButton.js';
 import { CodeGutter } from './JsonHighlight.js';
 
-type ClientId = 'claude' | 'chatgpt' | 'cursor' | 'vscode' | 'claude-code';
+type CliTarget = 'claude-code' | 'cursor' | 'opencode' | 'vscode' | 'curl' | 'claude' | 'chatgpt';
 type AuthVariant = 'oauth' | 'legacy';
 
-const CLIENT_TABS: readonly { id: ClientId; label: string }[] = [
-  { id: 'claude', label: 'Claude' },
-  { id: 'chatgpt', label: 'ChatGPT' },
-  { id: 'cursor', label: 'Cursor' },
-  { id: 'vscode', label: 'VS Code' },
+const CLI_TARGETS: readonly { id: CliTarget; label: string }[] = [
   { id: 'claude-code', label: 'Claude Code' },
+  { id: 'cursor', label: 'Cursor' },
+  { id: 'opencode', label: 'OpenCode' },
+  { id: 'vscode', label: 'VS Code' },
+  { id: 'curl', label: 'cURL' },
+  { id: 'claude', label: 'Claude App' },
+  { id: 'chatgpt', label: 'ChatGPT' },
 ];
 
-function getSnippet(client: ClientId, auth: AuthVariant): { title: string; code: string } {
-  if (client === 'cursor') {
-    if (auth === 'oauth') {
-      return {
-        title: '.cursor/mcp.json',
-        code: JSON.stringify({ mcpServers: { devflow: { url: MCP_ENDPOINT } } }, null, 2),
-      };
-    }
+function getSnippet(target: CliTarget, auth: AuthVariant): { title: string; code: string } {
+  if (target === 'claude' || target === 'chatgpt') {
     return {
-      title: '.cursor/mcp.json (Legacy BYOK headers)',
+      title: target === 'claude' ? 'Settings -> Connectors -> OAuth' : 'Settings -> Apps -> MCP',
+      code: MCP_ENDPOINT,
+    };
+  }
+  if (target === 'cursor') {
+    return {
+      title: '.cursor/mcp.json',
       code: JSON.stringify(
-        {
-          mcpServers: {
-            devflow: {
-              url: MCP_ENDPOINT,
-              headers: {
-                Authorization: 'Bearer <YOUR_MCP_BEARER_TOKEN>',
-                'X-Jira-Base-Url': 'https://<your-site>.atlassian.net',
-                'X-Jira-Email': '<your-jira-email>',
-                'X-Jira-Api-Token': '<your-jira-api-token>',
+        auth === 'oauth'
+          ? { mcpServers: { devflow: { url: MCP_ENDPOINT } } }
+          : {
+              mcpServers: {
+                devflow: {
+                  url: MCP_ENDPOINT,
+                  headers: {
+                    Authorization: 'Bearer <MCP_TOKEN>',
+                    'X-Jira-Base-Url': 'https://<site>.atlassian.net',
+                    'X-Jira-Email': '<email>',
+                    'X-Jira-Api-Token': '<token>',
+                  },
+                },
               },
             },
+        null,
+        2,
+      ),
+    };
+  }
+  if (target === 'opencode') {
+    return {
+      title: 'opencode.json',
+      code: JSON.stringify(
+        {
+          mcp: {
+            devflow:
+              auth === 'oauth'
+                ? { type: 'remote', url: MCP_ENDPOINT, enabled: true }
+                : {
+                    type: 'remote',
+                    url: MCP_ENDPOINT,
+                    enabled: true,
+                    headers: {
+                      Authorization: 'Bearer <MCP_TOKEN>',
+                      'X-Jira-Base-Url': 'https://<site>.atlassian.net',
+                      'X-Jira-Email': '<email>',
+                      'X-Jira-Api-Token': '<token>',
+                    },
+                  },
           },
         },
         null,
@@ -43,33 +74,25 @@ function getSnippet(client: ClientId, auth: AuthVariant): { title: string; code:
       ),
     };
   }
-
-  if (client === 'vscode') {
-    if (auth === 'oauth') {
-      return {
-        title: '.vscode/mcp.json',
-        code: JSON.stringify(
-          { servers: { devflow: { type: 'http', url: MCP_ENDPOINT } } },
-          null,
-          2,
-        ),
-      };
-    }
+  if (target === 'vscode') {
     return {
-      title: '.vscode/mcp.json (Legacy BYOK headers)',
+      title: '.vscode/mcp.json',
       code: JSON.stringify(
         {
           servers: {
-            devflow: {
-              type: 'http',
-              url: MCP_ENDPOINT,
-              headers: {
-                Authorization: 'Bearer <YOUR_MCP_BEARER_TOKEN>',
-                'X-Jira-Base-Url': 'https://<your-site>.atlassian.net',
-                'X-Jira-Email': '<your-jira-email>',
-                'X-Jira-Api-Token': '<your-jira-api-token>',
-              },
-            },
+            devflow:
+              auth === 'oauth'
+                ? { type: 'http', url: MCP_ENDPOINT }
+                : {
+                    type: 'http',
+                    url: MCP_ENDPOINT,
+                    headers: {
+                      Authorization: 'Bearer <MCP_TOKEN>',
+                      'X-Jira-Base-Url': 'https://<site>.atlassian.net',
+                      'X-Jira-Email': '<email>',
+                      'X-Jira-Api-Token': '<token>',
+                    },
+                  },
           },
         },
         null,
@@ -77,169 +100,106 @@ function getSnippet(client: ClientId, auth: AuthVariant): { title: string; code:
       ),
     };
   }
-
-  if (auth === 'oauth') {
+  if (target === 'curl') {
     return {
       title: 'Terminal',
-      code: `claude mcp add --transport http devflow ${MCP_ENDPOINT}`,
+      code:
+        auth === 'oauth'
+          ? `curl -fsS https://devflow.project7.me/.well-known/oauth-protected-resource/mcp`
+          : `curl -i -X POST ${MCP_ENDPOINT} -H "Authorization: Bearer <MCP_TOKEN>" -H "X-Jira-Api-Token: <token>" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'`,
     };
   }
   return {
-    title: 'Terminal (Legacy BYOK headers)',
-    code: `claude mcp add --transport http devflow ${MCP_ENDPOINT} \\\n  --header "Authorization: Bearer <YOUR_MCP_BEARER_TOKEN>" \\\n  --header "X-Jira-Base-Url: https://<your-site>.atlassian.net" \\\n  --header "X-Jira-Email: <your-jira-email>" \\\n  --header "X-Jira-Api-Token: <your-jira-api-token>"`,
+    title: 'Terminal',
+    code:
+      auth === 'oauth'
+        ? `claude mcp add --transport http devflow ${MCP_ENDPOINT}`
+        : `claude mcp add --transport http devflow ${MCP_ENDPOINT} --header "Authorization: Bearer <MCP_TOKEN>"`,
   };
 }
 
 export function ConnectWidget() {
-  const [client, setClient] = useState<ClientId>('claude');
+  const [target, setTarget] = useState<CliTarget>('claude-code');
   const [auth, setAuth] = useState<AuthVariant>('oauth');
+  const [toolQuery, setToolQuery] = useState('');
 
-  const isHostedConnector = client === 'claude' || client === 'chatgpt';
-  const snippet = getSnippet(client, auth);
-
-  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, idx: number) {
-    if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      const next = CLIENT_TABS[(idx + 1) % CLIENT_TABS.length];
-      if (next) {
-        setClient(next.id);
-      }
-    } else if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      const prev = CLIENT_TABS[(idx - 1 + CLIENT_TABS.length) % CLIENT_TABS.length];
-      if (prev) {
-        setClient(prev.id);
-      }
-    }
-  }
+  const snippet = getSnippet(target, auth);
+  const normalized = toolQuery.trim().toLowerCase();
+  const visibleTools = MCP_TOOL_INDEX.filter(
+    (tool) =>
+      !normalized ||
+      tool.name.toLowerCase().includes(normalized) ||
+      tool.gate.toLowerCase().includes(normalized),
+  );
 
   return (
     <section id="connect" className="section">
       <div className="container">
-        <div className="section-header">
-          <div>
-            <span className="section-coord">05 // CONNECT</span>
-            <h2 className="section-title">Connect your AI tool via OAuth 2.1</h2>
-            <p className="section-desc">
-              Automatic RFC 9728 and RFC 8414 discovery with DCR and CIMD support. No manual client
-              ID or secret is required for Claude or ChatGPT.
-            </p>
+        <div className="section-head-slim">
+          <h2 className="section-title-slim">
+            Connect in <em>15 seconds.</em>
+          </h2>
+          <div className="connect-toolbar">
+            <select
+              className="warp-select mono"
+              aria-label="Choose AI client"
+              value={target}
+              onChange={(event) => setTarget(event.target.value as CliTarget)}
+            >
+              {CLI_TARGETS.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            {target !== 'claude' && target !== 'chatgpt' ? (
+              <div className="seg" role="tablist" aria-label="Auth mode">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={auth === 'oauth'}
+                  onClick={() => setAuth('oauth')}
+                >
+                  OAuth
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={auth === 'legacy'}
+                  onClick={() => setAuth('legacy')}
+                >
+                  BYOK
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
 
-        <div className="plate">
-          <div className="tabbar">
-            <div className="tabbar-tabs" role="tablist" aria-label="AI client setup">
-              {CLIENT_TABS.map((tab, idx) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={client === tab.id}
-                  className="ide-tab"
-                  onClick={() => setClient(tab.id)}
-                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+        <div className="code-wrap plate-3d">
+          <div className="code-head">
+            <span>{snippet.title}</span>
+            <CopyButton value={snippet.code} label="Copy" />
           </div>
+          <CodeGutter code={snippet.code} />
+        </div>
 
-          <div className="connect-body" role="tabpanel" key={`${client}-${auth}`}>
-            {isHostedConnector ? (
-              <>
-                <div className="connect-top">
-                  <p className="section-desc" style={{ fontSize: 13.5 }}>
-                    {client === 'claude'
-                      ? 'Open Settings, open Connectors, and add a custom connector in Claude.'
-                      : 'Open Settings, open Apps and Connectors, and add an MCP server in ChatGPT.'}
-                  </p>
-                  <CopyButton value={MCP_ENDPOINT} label="Copy Server URL" />
-                </div>
-
-                <ol className="step-rows">
-                  <li>
-                    <span className="step-num">01</span>
-                    <div>
-                      <div className="step-title">Open Connectors</div>
-                      <div className="step-desc">
-                        {client === 'claude'
-                          ? 'Go to Settings, open Connectors, and choose Add custom connector.'
-                          : 'Go to Settings, open Apps and Connectors, and create a new MCP connector.'}
-                      </div>
-                    </div>
-                  </li>
-                  <li>
-                    <span className="step-num">02</span>
-                    <div>
-                      <div className="step-title">Paste the DevFlow MCP endpoint</div>
-                      <div className="step-desc">
-                        Enter <code className="mono">{MCP_ENDPOINT}</code> and keep Authentication
-                        set to <strong>OAuth</strong>.
-                      </div>
-                    </div>
-                  </li>
-                  <li>
-                    <span className="step-num">03</span>
-                    <div>
-                      <div className="step-title">Approve Jira access once</div>
-                      <div className="step-desc">
-                        Sign in with Atlassian 3LO or paste a scoped Jira API token on the consent
-                        screen. Credentials stay encrypted with AES-256-GCM and never reach the
-                        model.
-                      </div>
-                    </div>
-                  </li>
-                </ol>
-
-                <p className="connect-note">
-                  First prompt to run:{' '}
-                  <code className="mono">Call connect_jira_check, then reveal_seed on KAN-5.</code>
-                </p>
-              </>
-            ) : (
-              <>
-                <div className="connect-top">
-                  <p className="section-desc" style={{ fontSize: 13.5 }}>
-                    Use OAuth 2.1 for browser sign in, or switch to Legacy BYOK headers for headless
-                    CLI workflows.
-                  </p>
-                  <div className="seg" role="tablist" aria-label="Authentication mode">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={auth === 'oauth'}
-                      onClick={() => setAuth('oauth')}
-                    >
-                      OAuth 2.1
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={auth === 'legacy'}
-                      onClick={() => setAuth('legacy')}
-                    >
-                      Legacy BYOK
-                    </button>
-                  </div>
-                </div>
-
-                <div className="code-wrap">
-                  <div className="code-head">
-                    <span>{snippet.title}</span>
-                    <CopyButton value={snippet.code} label="Copy snippet" />
-                  </div>
-                  <CodeGutter code={snippet.code} />
-                </div>
-
-                <p className="connect-note">
-                  Requested scopes: <code className="mono">jira:read</code>,{' '}
-                  <code className="mono">memory:write</code>,{' '}
-                  <code className="mono">offline_access</code>.
-                </p>
-              </>
-            )}
+        {/* Mintlify compact searchable tool strip */}
+        <div className="tool-strip">
+          <input
+            type="search"
+            className="tool-search mono"
+            value={toolQuery}
+            onChange={(event) => setToolQuery(event.target.value)}
+            placeholder="Filter 7 MCP tools..."
+            aria-label="Filter MCP tools"
+          />
+          <div className="tool-pills">
+            {visibleTools.map((tool) => (
+              <span key={tool.name} className="tool-pill-card mono" title={tool.role}>
+                <strong>{tool.name}</strong>
+                <span>{tool.gate}</span>
+              </span>
+            ))}
           </div>
         </div>
       </div>

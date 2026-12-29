@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { GITHUB_URL } from '../data/sandboxFixtures.js';
 import { type ThemeMode, applyTheme, getInitialTheme } from '../lib/theme.js';
-import { ArrowUpRightIcon, CloseIcon, DevFlowMark, MenuIcon, MoonIcon, SunIcon } from './Icons.js';
+import { CloseIcon, DevFlowMark, MenuIcon, MoonIcon, SunIcon } from './Icons.js';
+
+interface NavbarProps {
+  onOpenPalette: () => void;
+}
 
 type HealthState = 'CHECKING' | 'LIVE' | 'OFFLINE';
 
 const SECTION_LINKS = [
   { id: 'tour', label: 'Tour', href: '#tour' },
-  { id: 'demo', label: 'Demo', href: '#demo' },
+  { id: 'demo', label: 'Lab', href: '#demo' },
   { id: 'how', label: 'Flow', href: '#how' },
-  { id: 'connect', label: 'Connect', href: '#connect' },
   { id: 'security', label: 'Security', href: '#security' },
-  { id: 'faq', label: 'FAQ', href: '#faq' },
+  { id: 'connect', label: 'Connect', href: '#connect' },
 ] as const;
 
-export function Navbar() {
+export function Navbar({ onOpenPalette }: NavbarProps) {
   const [health, setHealth] = useState<HealthState>('CHECKING');
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const [activeSection, setActiveSection] = useState<string>('');
@@ -71,16 +73,14 @@ export function Navbar() {
           setActiveSection(visible.target.id);
         }
       },
-      { rootMargin: '-25% 0px -60% 0px', threshold: [0.1, 0.35, 0.6] },
+      { rootMargin: '-28% 0px -58% 0px', threshold: [0.1, 0.4] },
     );
-
     SECTION_LINKS.forEach((link) => {
       const el = document.getElementById(link.id);
       if (el) {
         observer.observe(el);
       }
     });
-
     return () => observer.disconnect();
   }, []);
 
@@ -104,13 +104,6 @@ export function Navbar() {
     applyTheme(next);
   }
 
-  const chipClass =
-    health === 'LIVE'
-      ? 'chip chip-ok'
-      : health === 'OFFLINE'
-        ? 'chip chip-tool'
-        : 'chip chip-idle chip-run';
-
   return (
     <>
       <header className="navbar">
@@ -127,57 +120,60 @@ export function Navbar() {
               </span>
               <span>DevFlow</span>
             </a>
-            <span className={chipClass} aria-live="polite" title="Live /mcp/health status">
-              <span className="dot" aria-hidden="true" />
-              <span>{health}</span>
-            </span>
+            <span
+              className={`nav-status-dot${health === 'LIVE' ? ' is-live' : health === 'OFFLINE' ? ' is-off' : ''}`}
+              title={`MCP status: ${health}`}
+              aria-label={`MCP status: ${health}`}
+            />
           </div>
 
-          <div className="nav-right">
-            <nav className="nav-links" aria-label="Primary navigation">
-              {SECTION_LINKS.map((link) => (
-                <a
-                  key={link.id}
-                  href={link.href}
-                  className={`nav-link${activeSection === link.id ? ' active' : ''}`}
-                  aria-current={activeSection === link.id ? 'true' : undefined}
-                >
-                  {link.label}
-                </a>
-              ))}
-              <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="nav-link">
-                GitHub
-                <ArrowUpRightIcon />
-              </a>
-            </nav>
-
-            <div className="nav-utils">
-              <button
-                type="button"
-                className="btn btn-icon btn-sm"
-                onClick={toggleTheme}
-                aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-                title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          <nav className="nav-links" aria-label="Primary navigation">
+            {SECTION_LINKS.map((link) => (
+              <a
+                key={link.id}
+                href={link.href}
+                className={`nav-link${activeSection === link.id ? ' active' : ''}`}
+                aria-current={activeSection === link.id ? 'true' : undefined}
               >
-                {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
-              </button>
-
-              <a href="#connect" className="btn btn-primary btn-sm nav-desktop-cta">
-                Connect MCP
+                {link.label}
               </a>
+            ))}
+            <a href="/docs" className="nav-link">
+              Docs
+            </a>
+          </nav>
 
-              <button
-                ref={menuButtonRef}
-                type="button"
-                className="btn btn-icon btn-sm menu-toggle"
-                aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-                aria-expanded={menuOpen}
-                aria-controls="mobile-nav-drawer"
-                onClick={() => setMenuOpen((prev) => !prev)}
-              >
-                {menuOpen ? <CloseIcon /> : <MenuIcon />}
-              </button>
-            </div>
+          <div className="nav-utils">
+            <button
+              type="button"
+              className="btn btn-sm nav-cmd-btn"
+              onClick={onOpenPalette}
+              aria-label="Open gate command palette"
+            >
+              <span className="mono">⌘K</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-icon btn-sm"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            >
+              {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+            </button>
+            <a href="#connect" className="btn btn-primary btn-sm nav-desktop-cta">
+              Connect
+            </a>
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="btn btn-icon btn-sm menu-toggle"
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-nav-drawer"
+              onClick={() => setMenuOpen((prev) => !prev)}
+            >
+              {menuOpen ? <CloseIcon /> : <MenuIcon />}
+            </button>
           </div>
         </div>
       </header>
@@ -189,18 +185,20 @@ export function Navbar() {
               <span>{link.label}</span>
             </a>
           ))}
-          <a href={GITHUB_URL} target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>
-            <span>GitHub</span>
-            <ArrowUpRightIcon />
+          <a href="/docs" onClick={() => setMenuOpen(false)}>
+            <span>Docs</span>
           </a>
-          <a
-            href="#connect"
+          <button
+            type="button"
             className="btn btn-primary btn-md"
             style={{ marginTop: 8 }}
-            onClick={() => setMenuOpen(false)}
+            onClick={() => {
+              setMenuOpen(false);
+              onOpenPalette();
+            }}
           >
-            Connect MCP
-          </a>
+            Test Ticket ⌘K
+          </button>
         </nav>
       ) : null}
     </>

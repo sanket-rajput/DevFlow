@@ -1,0 +1,446 @@
+/* DevFlow Documentation Shell
+ * Shares the #53B0AE / #F7CAC9 / #92A8D1 / #DECDBE palette from index.css.
+ */
+
+.docs-shell {
+  min-height: 100vh;
+  background: var(--void);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+}
+
+.docs-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--nav-height);
+  background: var(--overlay);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line-2);
+}
+
+.docs-topbar-inner {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.docs-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.docs-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--silver-line);
+  background: var(--silver-grad);
+  color: var(--silver-ink);
+}
+
+.docs-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.docs-mobile-menu-btn {
+  display: none;
+}
+
+.docs-layout {
+  flex: 1;
+  width: 100%;
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 36px 24px 72px;
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+}
+
+.docs-sidebar {
+  position: sticky;
+  top: calc(var(--nav-height) + 28px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.docs-side-label {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding: 0 10px 6px;
+}
+
+.docs-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: var(--r-ctl);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
+}
+
+.docs-nav-btn:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.docs-nav-btn.is-active {
+  background: var(--lime-pattern);
+  border-color: var(--lime-line);
+  color: var(--lime-ink);
+}
+
+.docs-side-meta {
+  margin-top: 20px;
+  padding: 14px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.docs-content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  animation: wsIn var(--med) var(--ease);
+}
+
+.docs-hero {
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.docs-h1 {
+  margin: 10px 0 10px;
+  font-family: var(--display);
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 800;
+  line-height: 1.03;
+  letter-spacing: -0.036em;
+  color: var(--ink);
+}
+
+.docs-h1 em {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 400;
+  color: var(--ok);
+}
+
+.docs-lead {
+  margin: 0;
+  max-width: 58ch;
+  font-size: 15.5px;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+
+.docs-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.docs-link-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  padding: 20px;
+  border-radius: var(--r-panel);
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--med) var(--spring),
+    border-color var(--med) var(--ease),
+    box-shadow var(--med) var(--ease);
+}
+
+.docs-link-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--lime-line);
+  box-shadow: var(--shadow-md);
+}
+
+.docs-link-card strong {
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.docs-link-card span {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.docs-callout {
+  padding: 16px 18px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--lime-line);
+  border-left: 4px solid var(--lime);
+  background: var(--lime-soft);
+  color: var(--ink);
+  font-size: 13.5px;
+}
+
+.docs-callout.is-warn {
+  border-color: var(--tool-line);
+  border-left-color: var(--tool);
+  background: var(--tool-bg);
+}
+
+.docs-callout strong {
+  display: block;
+  margin-bottom: 4px;
+  font-family: var(--display);
+}
+
+.docs-h2 {
+  margin: 0 0 12px;
+  font-family: var(--display);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.docs-step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.docs-step-card {
+  padding: 20px;
+  border-radius: var(--r-panel);
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.docs-step-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.docs-step-num {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--ok);
+}
+
+.docs-step-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.docs-step-why {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.docs-tool-card {
+  border-radius: var(--r-panel);
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.docs-tool-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 13px 18px;
+  background: var(--silver-grad);
+  border-bottom: 1px solid var(--silver-line);
+}
+
+.docs-tool-name {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--silver-ink);
+}
+
+.docs-tool-body {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.docs-tool-summary {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.docs-param-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.docs-param-table th,
+.docs-param-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.docs-param-table th {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-3);
+  background: var(--surface);
+}
+
+.docs-param-table tr:last-child td {
+  border-bottom: none;
+}
+
+.docs-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-ctl);
+}
+
+.docs-guard-line {
+  font-size: 12px;
+  color: var(--ink-3);
+  margin: 0;
+}
+
+.docs-pager {
+  margin-top: 12px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.docs-pager-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  min-width: 160px;
+  text-align: left;
+  transition:
+    border-color var(--fast) var(--ease),
+    transform var(--fast) var(--spring);
+}
+
+.docs-pager-btn:hover {
+  border-color: var(--lime-line);
+  transform: translateY(-2px);
+}
+
+.docs-pager-btn.is-next {
+  text-align: right;
+  margin-left: auto;
+}
+
+.docs-pager-lbl {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+.docs-pager-title {
+  font-family: var(--display);
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .docs-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 20px 16px 56px;
+  }
+
+  .docs-mobile-menu-btn {
+    display: inline-flex;
+  }
+
+  .docs-sidebar {
+    position: static;
+    display: none;
+    padding: 12px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-panel);
+    background: var(--panel);
+  }
+
+  .docs-sidebar.is-open {
+    display: flex;
+  }
+
+  .docs-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .docs-pager {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .docs-pager-btn.is-next {
+    margin-left: 0;
+    text-align: left;
+  }
+}
