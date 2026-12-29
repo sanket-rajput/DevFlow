@@ -1,0 +1,16 @@
+name = "devflow-edge-router"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Attach this Worker to backend routes on devflow.project7.me after DNS is active on Cloudflare.
+routes = [
+  { pattern = "devflow.project7.me/mcp*", zone_name = "project7.me" },
+  { pattern = "devflow.project7.me/oauth/*", zone_name = "project7.me" },
+  { pattern = "devflow.project7.me/.well-known/*", zone_name = "project7.me" },
+  { pattern = "devflow.project7.me/api/*", zone_name = "project7.me" },
+  { pattern = "devflow.project7.me/webhooks/*", zone_name = "project7.me" },
+  { pattern = "devflow.project7.me/sync/*", zone_name = "project7.me" },
+]
+
+[vars]
+ORIGIN_HOST = "origin.devflow.project7.me"

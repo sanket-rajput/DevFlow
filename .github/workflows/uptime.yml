@@ -1,0 +1,34 @@
+name: Uptime Check
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe devflow.project7.me
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check Homepage (/)
+        run: |
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 12 https://devflow.project7.me/)"
+          echo "HOME_HTTP=$code"
+          test "$code" -eq 200
+
+      - name: Check MCP Health (/mcp/health)
+        run: |
+          body="$(curl -fsS --max-time 12 https://devflow.project7.me/mcp/health)"
+          echo "MCP_HEALTH=$body"
+          echo "$body" | grep -q '"status":"ok"'
+
+      - name: Check Worker Health (/api/worker/health)
+        run: |
+          body="$(curl -fsS --max-time 12 https://devflow.project7.me/api/worker/health)"
+          echo "WORKER_HEALTH=$body"
+          echo "$body" | grep -q '"db_mode":"postgres"'
