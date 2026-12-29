@@ -25,6 +25,12 @@ export function Footer() {
           <a href="/docs" className="footer-link">
             docs
           </a>
+          <a href="/llms.txt" className="footer-link">
+            llms.txt
+          </a>
+          <a href="/sitemap.xml" className="footer-link">
+            sitemap
+          </a>
           <a href="/.well-known/oauth-protected-resource/mcp" className="footer-link">
             oauth
           </a>

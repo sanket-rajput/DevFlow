@@ -4,14 +4,11 @@ export function FaqSection() {
   return (
     <section id="faq" className="section">
       <div className="container">
-        <div className="section-header">
-          <div>
-            <span className="section-coord">06 // FAQ</span>
-            <h2 className="section-title">Common questions</h2>
-            <p className="section-desc">
-              Direct answers backed by the current server configuration and migrations.
-            </p>
-          </div>
+        <div className="section-head-slim">
+          <h2 className="section-title-slim">
+            Common <em>questions.</em>
+          </h2>
+          <span className="chip chip-silver mono">FAQ</span>
         </div>
 
         <div className="faq-list">

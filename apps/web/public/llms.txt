@@ -1,0 +1,39 @@
+# DevFlow
+
+> Open source OAuth 2.1 Jira MCP server with readiness gates, untrusted Jira text isolation, ACL filtered pgvector RAG, and progressive graph reveal memory.
+
+Canonical site: https://devflow.project7.me
+Production MCP endpoint: https://devflow.project7.me/mcp
+Source repository: https://github.com/sanket-rajput/DevFlow
+Full architecture notes: https://devflow.project7.me/llms-full.txt
+
+## Core Capabilities
+- **Readiness Gate:** Checks open `is_blocked_by` links and missing acceptance criteria before coding starts, returning `READY` (`ALLOW_CODING`), `BLOCKED` (`HALT_CODING`), or `AMBIGUOUS` (`ASK_CLARIFICATION`).
+- **OAuth 2.1 Connector:** Supports MCP Authorization Spec `2026-07-28`, PKCE `S256`, RFC 9728 protected resource metadata, RFC 8414 authorization server metadata, DCR, and SSRF safe CIMD.
+- **Encrypted Credential Vault:** Stores per tenant Jira tokens encrypted at rest with dual key AES-256-GCM (`key_version`, 96 bit IV, authentication tag). Raw tokens never enter JWTs, logs, or model context.
+- **Read Only Default:** `ENABLE_JIRA_WRITEBACK=false` is enforced by default in production.
+- **Grounded pgvector RAG:** Filters `tenant_key`, `project_key`, and `acl_groups` strictly before vector `LIMIT` and returns `INSUFFICIENT_JIRA_CONTEXT` when similarity falls below threshold.
+- **Prompt Injection Fencing:** Converts Atlassian Document Format (ADF) to clean Markdown, strips override directives, and wraps ticket prose inside `<untrusted_jira_text>`.
+- **Progressive Graph Reveal Memory:** Stores cross session decisions tied to Jira ticket hashes and marks linked memory edges `STALE_REVIEW` when ticket content changes.
+
+## Exposed MCP Tools (7)
+- `connect_jira_check`: Confirms resolved Jira credentials and returns non-PII `tenant:<hash>`.
+- `reveal_seed`: Returns sanitized 1 hop `TicketContract` and `FrontierSummary` counts.
+- `verify_ticket_readiness`: Evaluates blockers and acceptance criteria (`READY`, `BLOCKED`, `AMBIGUOUS`).
+- `list_blockers`: Lists blocking `is_blocked_by` links and current Jira statuses.
+- `expand_neighbors`: Bounded 1 hop or 2 hop ACL filtered traversal across issue links and memory edges.
+- `query_jira_rag`: Answers follow ups strictly from indexed Jira chunks or returns `INSUFFICIENT_JIRA_CONTEXT`.
+- `record_agent_memory`: Persists `agent_verified` decisions, fixes, gotchas, or architecture notes. Rejects `jira_authoritative` overwrites.
+
+## Quick Setup
+- **Claude / ChatGPT:** Add custom connector URL `https://devflow.project7.me/mcp` with Authentication set to OAuth.
+- **Claude Code:** `claude mcp add --transport http devflow https://devflow.project7.me/mcp`
+- **Cursor (`.cursor/mcp.json`):** `{"mcpServers":{"devflow":{"url":"https://devflow.project7.me/mcp"}}}`
+- **VS Code (`.vscode/mcp.json`):** `{"servers":{"devflow":{"type":"http","url":"https://devflow.project7.me/mcp"}}}`
+
+## Documentation
+- Overview: https://devflow.project7.me/docs
+- Quickstart: https://devflow.project7.me/docs/quickstart
+- Efficient Usage Playbook: https://devflow.project7.me/docs/workflows
+- MCP Tool Reference: https://devflow.project7.me/docs/tools
+- Security and Operations: https://devflow.project7.me/docs/security

@@ -1,0 +1,75 @@
+# DevFlow Jira MCP Server
+# Public landing pages, docs, and AI retrieval indexes are open for crawling.
+
+User-agent: *
+Allow: /
+Allow: /docs
+Allow: /docs/
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /.well-known/oauth-protected-resource/mcp
+Allow: /.well-known/oauth-authorization-server
+Disallow: /oauth/
+Disallow: /api/
+Disallow: /sync/
+Disallow: /webhooks/
+Disallow: /mcp
+Disallow: /dashboard
+
+User-agent: Googlebot
+Allow: /
+Allow: /docs/
+Disallow: /oauth/
+Disallow: /api/
+Disallow: /mcp
+Disallow: /dashboard
+
+User-agent: Bingbot
+Allow: /
+Allow: /docs/
+Disallow: /oauth/
+Disallow: /api/
+Disallow: /mcp
+Disallow: /dashboard
+
+User-agent: OAI-SearchBot
+Allow: /
+Allow: /docs/
+Allow: /llms.txt
+Allow: /llms-full.txt
+Disallow: /oauth/
+Disallow: /api/
+Disallow: /mcp
+Disallow: /dashboard
+
+User-agent: ClaudeBot
+Allow: /
+Allow: /docs/
+Allow: /llms.txt
+Allow: /llms-full.txt
+Disallow: /oauth/
+Disallow: /api/
+Disallow: /mcp
+Disallow: /dashboard
+
+User-agent: PerplexityBot
+Allow: /
+Allow: /docs/
+Allow: /llms.txt
+Allow: /llms-full.txt
+Disallow: /oauth/
+Allow: /api/
+Disallow: /mcp
+Disallow: /dashboard
+
+User-agent: Applebot-Extended
+Allow: /
+Allow: /docs/
+Allow: /llms.txt
+Allow: /llms-full.txt
+Disallow: /oauth/
+Disallow: /api/
+Disallow: /mcp
+Disallow: /dashboard
+
+Sitemap: https://devflow.project7.me/sitemap.xml

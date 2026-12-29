@@ -4,19 +4,135 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f8f4ee" />
-    <title>DevFlow | Jira Readiness Gate for AI Coding Agents</title>
+    <title>DevFlow | Jira MCP Server with Readiness Gates and RAG</title>
     <meta
       name="description"
-      content="DevFlow is an OAuth 2.1 MCP server connecting Claude, ChatGPT, Cursor, VS Code, and Claude Code to Jira with readiness gates, untrusted text isolation, and cited RAG."
+      content="Open source OAuth 2.1 Jira MCP server connecting Claude, ChatGPT, Cursor, and VS Code with readiness gates, untrusted text fencing, and cited pgvector RAG."
     />
-    <meta property="og:title" content="DevFlow | Jira Readiness Gate for AI Coding Agents" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta
-      property="og:description"
-      content="Stop letting AI code unfinished Jira tickets. Connect Claude, ChatGPT, Cursor, VS Code, and Claude Code via OAuth 2.1."
+      name="keywords"
+      content="Jira MCP, Jira MCP server, Model Context Protocol Jira, OAuth 2.1 Jira connector, Jira readiness gate, pgvector Jira RAG, Claude Jira MCP, Cursor Jira MCP"
     />
-    <meta property="og:type" content="website" />
+    <link rel="canonical" href="https://devflow.project7.me/" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="DevFlow LLM summary" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
     <link rel="apple-touch-icon" href="/favicon.svg?v=2" />
+
+    <!-- OpenGraph -->
+    <meta property="og:site_name" content="DevFlow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://devflow.project7.me/" />
+    <meta property="og:title" content="DevFlow | Jira MCP Server with Readiness Gates and RAG" />
+    <meta
+      property="og:description"
+      content="Verified specs, not guesswork. Connect Claude, ChatGPT, Cursor, VS Code, and Claude Code to Jira via OAuth 2.1 with readiness gates and cited pgvector RAG."
+    />
+    <meta property="og:image" content="https://devflow.project7.me/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="DevFlow Jira MCP Server showing KAN-5 readiness gate pass verdict"
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="DevFlow | Jira MCP Server with Readiness Gates and RAG" />
+    <meta
+      name="twitter:description"
+      content="OAuth 2.1 Jira MCP server with blocker readiness gates, prompt injection fencing, and cited pgvector RAG."
+    />
+    <meta name="twitter:image" content="https://devflow.project7.me/og-image.png" />
+
+    <!-- Schema.org Structured Data (aligned with visible content) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://devflow.project7.me/#organization",
+            "name": "DevFlow",
+            "url": "https://devflow.project7.me/",
+            "logo": "https://devflow.project7.me/favicon.svg",
+            "sameAs": ["https://github.com/sanket-rajput/DevFlow"]
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://devflow.project7.me/#software",
+            "name": "DevFlow Jira MCP Server",
+            "url": "https://devflow.project7.me/",
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "Web, Linux, macOS, Windows",
+            "description": "Open source OAuth 2.1 Jira MCP server that checks blockers and acceptance criteria, isolates untrusted Jira text, and serves cited pgvector RAG.",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "publisher": {
+              "@id": "https://devflow.project7.me/#organization"
+            },
+            "codeRepository": "https://github.com/sanket-rajput/DevFlow"
+          },
+          {
+            "@type": "HowTo",
+            "@id": "https://devflow.project7.me/#howto-connect",
+            "name": "How to connect DevFlow Jira MCP via OAuth 2.1",
+            "description": "Connect Claude, ChatGPT, Cursor, VS Code, or Claude Code to https://devflow.project7.me/mcp using OAuth 2.1 and PKCE S256.",
+            "step": [
+              {
+                "@type": "HowToStep",
+                "position": 1,
+                "name": "Add the DevFlow MCP endpoint",
+                "text": "Configure https://devflow.project7.me/mcp inside Claude Connectors, ChatGPT Apps, Cursor .cursor/mcp.json, VS Code .vscode/mcp.json, or Claude Code CLI."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 2,
+                "name": "Authorize Jira once over OAuth 2.1",
+                "text": "Approve access via Atlassian 3LO or paste a scoped Jira API token on the consent page where credentials are encrypted with AES-256-GCM."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 3,
+                "name": "Run the readiness gate before coding",
+                "text": "Instruct your agent to call connect_jira_check, reveal_seed, and verify_ticket_readiness before editing repository files."
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://devflow.project7.me/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How does DevFlow differ from the official Atlassian Jira MCP server?",
+                "text": "Atlassian hosted MCP gives general CRUD access across Jira and Confluence. DevFlow focuses on safe coding execution with deterministic readiness gates, prompt injection fencing inside untrusted_jira_text, pgvector similarity abstention, and STALE_REVIEW memory invalidation."
+              },
+              {
+                "@type": "Question",
+                "name": "Does DevFlow edit Jira tickets or post comments automatically?",
+                "text": "No. ENABLE_JIRA_WRITEBACK defaults to false in production so automated writes are blocked unless explicitly enabled and approved."
+              },
+              {
+                "@type": "Question",
+                "name": "How does INSUFFICIENT_JIRA_CONTEXT prevent hallucinated specs?",
+                "text": "query_jira_rag enforces ACL scope filters before LIMIT in pgvector and returns INSUFFICIENT_JIRA_CONTEXT whenever no authorized chunk meets the min_score cutoff."
+              },
+              {
+                "@type": "Question",
+                "name": "How are Jira tokens and ticket chunks protected?",
+                "text": "Credentials stay encrypted with dual key AES-256-GCM using key_version metadata and never enter JWTs or logs. Ticket prose is converted from ADF to Markdown and wrapped inside untrusted_jira_text delimiters."
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+
     <script>
       (function () {
         try {

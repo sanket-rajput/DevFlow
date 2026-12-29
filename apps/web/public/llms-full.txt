@@ -1,0 +1,55 @@
+# DevFlow Full Technical Reference (for Retrieval and AI Agents)
+
+Canonical site: https://devflow.project7.me
+MCP Endpoint: https://devflow.project7.me/mcp
+OAuth Protected Resource Metadata: https://devflow.project7.me/.well-known/oauth-protected-resource/mcp
+OAuth Authorization Server Metadata: https://devflow.project7.me/.well-known/oauth-authorization-server
+Repository: https://github.com/sanket-rajput/DevFlow
+
+## Problem Statement
+General Jira integrations let AI coding agents read raw issue descriptions directly, which can cause agents to:
+1. Start implementing tickets blocked by unresolved dependencies.
+2. Guess missing acceptance criteria instead of asking for clarification.
+3. Re-ingest large epic and comment trees every session, wasting context budget.
+4. Execute prompt injection directives embedded inside untrusted ticket descriptions or comments.
+5. Leak cross team context across ACL boundaries during vector search or graph traversal.
+
+DevFlow solves this by enforcing a deterministic verification and security layer between Jira Cloud and MCP compatible AI coding agents.
+
+## Architecture
+- `packages/shared`: Strict Zod contracts (`TicketContract`, `ReadinessReport`, `RagChunk`, `MemoryNode`, `MemoryEdge`), content hashing, `<untrusted_jira_text>` wrapping, and repository adapters (`InMemoryRepository` for fast offline tests, `PostgresRepository` for `pgvector`).
+- `apps/worker`: Jira REST v3 paginated backfill, overlap guarded incremental poller, raw body HMAC-SHA256 webhook verification (`timingSafeEqual`), `WebhookCoalescer` with bounded concurrency and `webhook_dead_letters` persistence, ADF to Markdown sanitizer, chunker, and hash cache hydration.
+- `apps/mcp-server`: Streamable HTTP MCP server v2 implementing OAuth 2.1 (`2026-07-28`), PKCE `S256`, DCR, SSRF safe CIMD, strict `iss` / `aud` / `exp` / `token_use=access` enforcement on every GET, POST, and SSE request, dual key AES-256-GCM vault (`key_version`), tiered rate limit buckets, short TTL caches, and 7 MCP tools.
+- `apps/web`: Public editorial landing page, interactive zero login readiness gate sandbox (`KAN-5` READY, `KAN-6` BLOCKED by `KAN-7`, `KAN-8` AMBIGUOUS), narrated 40 second tour, `/docs` documentation hub, and private `/dashboard` route.
+
+## Key Security Invariants
+1. **ACL Filtering Before `LIMIT k`:** `match_jira_chunks` and `expand_graph_neighbors` in `db/migrations/004_acl_rpc_functions.sql` apply `tenant_key`, `project_key`, and `acl_groups` strictly prior to vector similarity `LIMIT` and reverse `TOUCHES_FILE` traversal, preventing cross team ticket inference.
+2. **Untrusted Text Isolation:** Ticket descriptions and comments are converted from ADF to Markdown, stripped of override directives, and wrapped inside `<untrusted_jira_text>` delimiters so host agents treat ticket content as data rather than instructions.
+3. **Dual Key AES-256-GCM Vault Rotation:** `jira_connections` stores `encrypted_credentials`, `credential_iv` (96 bit), `credential_tag`, and `key_version`. `[CURRENT_KEY, PREVIOUS_KEY]` fallback decryption plus batched `rotate-keys.ts` allow zero downtime rotation.
+4. **Scoped Legacy Bearer Mode:** Legacy `MCP_BEARER_TOKEN` + `X-Jira-*` header compatibility stays explicit and scoped (`LEGACY_BEARER_ALLOWED_SCOPES`) and can be disabled entirely via `ALLOW_LEGACY_BEARER=false`.
+5. **Read Only by Default:** `ENABLE_JIRA_WRITEBACK=false` blocks automated comments or status transitions unless explicitly enabled and approved by a human.
+6. **Abstention Over Fabrication:** `query_jira_rag` returns `INSUFFICIENT_JIRA_CONTEXT` whenever no authorized chunk meets `min_score`.
+7. **Stale Memory Propagation:** When a ticket's `content_hash` changes during ingest, linked memory edges flip to `STALE_REVIEW` and surface `stale_memory_count` in subsequent frontier and citation responses.
+
+## Comparison: DevFlow vs. Official Atlassian Hosted MCP
+The official Atlassian MCP server (`https://mcp.atlassian.com/v2/mcp`) provides broad first party read and write access across Jira and Confluence. DevFlow is complementary and focused specifically on safe engineering execution:
+- DevFlow adds a deterministic readiness gate (`ALLOW_CODING`, `HALT_CODING`, `ASK_CLARIFICATION`) that official general purpose CRUD tools do not enforce by default.
+- DevFlow adds `<untrusted_jira_text>` sanitization and prompt injection directive scrubbing.
+- DevFlow enforces `pgvector` similarity cutoffs with explicit `INSUFFICIENT_JIRA_CONTEXT` abstention.
+- DevFlow provides cross session `agent_verified` memory edges with automatic `STALE_REVIEW` invalidation on ticket edits.
+- DevFlow keeps `ENABLE_JIRA_WRITEBACK=false` by default for teams that want read only agent access.
+
+## Sample Jira Test Graph (Project KAN)
+- `KAN-5`: `READY` (`ALLOW_CODING`), parent Epic `KAN-4`, complete acceptance criteria.
+- `KAN-6`: `BLOCKED` (`HALT_CODING`), `is_blocked_by` `KAN-7` (`To Do`), parent Epic `KAN-4`.
+- `KAN-8`: `AMBIGUOUS` (`ASK_CLARIFICATION`), missing `acceptance_criteria` and `epic_key`.
+- `KAN-9`: Protected behind `acl:security` and excluded from `backend` scoped RAG queries before `LIMIT`.
+
+## Complete MCP Tool List
+1. `connect_jira_check()` (scope `jira:read`)
+2. `reveal_seed({ issue_key })` (scope `jira:read`)
+3. `verify_ticket_readiness({ issue_key })` (scope `jira:read`)
+4. `list_blockers({ issue_key })` (scope `jira:read`)
+5. `expand_neighbors({ node_id, edge_types?, max_depth? })` (scope `jira:read`)
+6. `query_jira_rag({ question, issue_key?, project_key?, top_k?, min_score? })` (scope `jira:read`)
+7. `record_agent_memory({ issue_key, project_key, kind, summary, file_refs?, supersedes_id?, source_tier? })` (scope `memory:write`)

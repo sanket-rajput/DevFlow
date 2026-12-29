@@ -348,28 +348,28 @@ export interface FaqItem {
 
 export const FAQ_ITEMS: readonly FaqItem[] = [
   {
+    id: 'atlassian-diff',
+    question: 'How does DevFlow differ from the official Atlassian Jira MCP server?',
+    answer:
+      'Atlassian hosted MCP gives general CRUD access across Jira and Confluence. DevFlow focuses on safe coding execution with deterministic readiness gates, prompt injection fencing inside <untrusted_jira_text>, pgvector similarity abstention, and STALE_REVIEW memory invalidation.',
+  },
+  {
     id: 'writeback',
-    question: 'Does DevFlow edit my Jira tickets or post comments automatically?',
+    question: 'Does DevFlow edit Jira tickets or post comments automatically?',
     answer:
-      'No. ENABLE_JIRA_WRITEBACK defaults to false in production. The worker returns HTTP 403 on write back calls unless you explicitly enable the flag and approve each action.',
+      'No. ENABLE_JIRA_WRITEBACK defaults to false in production so automated writes are blocked unless explicitly enabled and approved.',
   },
   {
-    id: 'blocked',
-    question: 'What happens when a ticket is blocked by another issue?',
+    id: 'abstention',
+    question: 'How does INSUFFICIENT_JIRA_CONTEXT prevent hallucinated specs?',
     answer:
-      'verify_ticket_readiness inspects open is_blocked_by links. If any blocker is not Done, Closed, Resolved, or Cancelled, it returns BLOCKED with the blocking key and a HALT_CODING action.',
+      'query_jira_rag enforces ACL scope filters before LIMIT in pgvector and returns INSUFFICIENT_JIRA_CONTEXT whenever no authorized chunk meets the min_score cutoff.',
   },
   {
-    id: 'vague',
-    question: 'What happens when a ticket has no acceptance criteria?',
+    id: 'security-storage',
+    question: 'How are Jira tokens and ticket chunks protected?',
     answer:
-      'DevFlow detects empty acceptance_criteria or missing summary or description fields, returns AMBIGUOUS, and outputs a clarification checklist so your agent asks instead of guessing.',
-  },
-  {
-    id: 'storage',
-    question: 'Where are Jira tokens and indexed ticket chunks stored?',
-    answer:
-      'Jira credentials are encrypted with AES-256-GCM inside PostgreSQL (jira_connections) with key_version metadata. Ticket chunks and 384 dim vectors live in pgvector with ACL filtering before LIMIT. Tokens are never placed in JWTs or logs.',
+      'Credentials stay encrypted with dual key AES-256-GCM using key_version metadata and never enter JWTs or logs. Ticket prose is converted from ADF to Markdown and wrapped inside <untrusted_jira_text> delimiters.',
   },
 ];
 

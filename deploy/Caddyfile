@@ -9,6 +9,10 @@
     -Server
   }
 
+  # Canonical host redirect if accessed via www subdomain
+  @www host www.devflow.project7.me
+  redir @www https://devflow.project7.me{uri} permanent
+
   # OAuth 2.1 discovery metadata (RFC 9728 / RFC 8414) & authorization endpoints
   handle /.well-known/* {
     reverse_proxy mcp-server:3001 {
@@ -17,6 +21,7 @@
   }
 
   handle /oauth/* {
+    header X-Robots-Tag "noindex, nofollow"
     request_body {
       max_size 64KB
     }
@@ -28,6 +33,7 @@
   # MCP Streamable HTTP transport (OAuth JWT + scoped legacy Bearer/BYOK auth,
   # tiered baseline / SSE / expensive-tool rate limits enforced in mcp-server)
   handle /mcp* {
+    header X-Robots-Tag "noindex, nofollow"
     request_body {
       max_size 1MB
     }
@@ -39,6 +45,7 @@
 
   # Jira Cloud webhook ingestion (raw-body HMAC-SHA256 verified in worker)
   handle /webhooks/jira* {
+    header X-Robots-Tag "noindex, nofollow"
     request_body {
       max_size 2MB
     }
@@ -47,19 +54,28 @@
 
   # Admin backfill sync endpoint (Bearer token enforced in worker)
   handle /sync/* {
+    header X-Robots-Tag "noindex, nofollow"
     reverse_proxy worker:3002
   }
 
-  # Dashboard health probes (keeps web origin same-site with zero CORS)
+  # Health probes (keeps web origin same-site with zero CORS)
   handle_path /api/worker/* {
+    header X-Robots-Tag "noindex, nofollow"
     reverse_proxy worker:3002
   }
 
   handle_path /api/mcp/* {
+    header X-Robots-Tag "noindex, nofollow"
     reverse_proxy mcp-server:3001
   }
 
-  # Static React/Astryx dashboard
+  # Keep internal dashboard out of search engine indexes
+  handle /dashboard* {
+    header X-Robots-Tag "noindex, nofollow"
+    reverse_proxy web:8080
+  }
+
+  # Static React public homepage, docs, sitemap, robots & llms.txt
   handle {
     reverse_proxy web:8080
   }

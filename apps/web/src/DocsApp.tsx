@@ -21,6 +21,7 @@ import {
 } from './data/docsData.js';
 import { GITHUB_URL, MCP_ENDPOINT } from './data/sandboxFixtures.js';
 import { type ThemeMode, applyTheme, getInitialTheme } from './lib/theme.js';
+import { updateRouteSeo } from './lib/seo.js';
 import './docs.css';
 
 function parseDocPage(pathname: string): DocPageId {
@@ -42,6 +43,17 @@ export function DocsApp() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  useEffect(() => {
+    const meta = DOC_NAV_ITEMS.find((item) => item.id === page) ?? DOC_NAV_ITEMS[0];
+    if (meta) {
+      updateRouteSeo({
+        title: `${meta.label} | DevFlow Jira MCP Docs`,
+        description: meta.shortDesc,
+        canonicalPath: meta.path,
+      });
+    }
+  }, [page]);
 
   function navigate(nextId: DocPageId, path: string) {
     if (window.location.pathname !== path) {
@@ -167,6 +179,58 @@ export function DocsApp() {
                     <span>{item.shortDesc}</span>
                   </button>
                 ))}
+              </div>
+
+              <div>
+                <h2 className="docs-h2">DevFlow vs. General Jira MCP</h2>
+                <div className="docs-table-scroll">
+                  <table className="docs-param-table">
+                    <thead>
+                      <tr>
+                        <th>Capability</th>
+                        <th>DevFlow Jira MCP</th>
+                        <th>Raw Ticket Paste / General CRUD MCP</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <strong>Readiness gate</strong>
+                        </td>
+                        <td>ALLOW_CODING, HALT_CODING, ASK_CLARIFICATION</td>
+                        <td>No dependency or criteria check</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <strong>Prompt injection fence</strong>
+                        </td>
+                        <td>ADF scrubbed and wrapped in &lt;untrusted_jira_text&gt;</td>
+                        <td>Raw Jira text mixed with prompt</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <strong>Grounded RAG abstention</strong>
+                        </td>
+                        <td>ACL before LIMIT, INSUFFICIENT_JIRA_CONTEXT</td>
+                        <td>May guess when context is weak</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <strong>Stale memory invalidation</strong>
+                        </td>
+                        <td>Marks edges STALE_REVIEW on ticket hash change</td>
+                        <td>Static notes drift silently</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <strong>Default write policy</strong>
+                        </td>
+                        <td>Read only (ENABLE_JIRA_WRITEBACK=false)</td>
+                        <td>Often allows direct writes</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </>
           ) : null}
