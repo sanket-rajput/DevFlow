@@ -52,6 +52,7 @@ export function renderConsentPage(params: ConsentPageParams): string {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Connect Jira | DevFlow MCP</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none'%3E%3Crect x='0.5' y='0.5' width='27' height='27' rx='7.5' fill='%2353B0AE' stroke='%232D7674' stroke-opacity='0.55'/%3E%3Cg transform='translate(6 6) scale(0.6667)'%3E%3Crect x='4' y='4' width='3.5' height='16' fill='%23102728'/%3E%3Cpath d='M10.5 6H13.5C17.09 6 20 8.686 20 12C20 15.314 17.09 18 13.5 18H10.5' stroke='%23102728' stroke-width='2.8' stroke-linecap='square'/%3E%3Ccircle cx='13.2' cy='12' r='2.2' fill='%23F7CAC9'/%3E%3C/g%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -389,7 +390,7 @@ export function renderConsentPage(params: ConsentPageParams): string {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
             <rect x="4" y="4" width="3.5" height="16" fill="currentColor" />
             <path d="M10.5 6H13.5C17.09 6 20 8.686 20 12C20 15.314 17.09 18 13.5 18H10.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="square" />
-            <circle cx="13.2" cy="12" r="2.2" fill="#F7CAC9" stroke="currentColor" stroke-width="0.9" />
+            <circle cx="13.2" cy="12" r="2.2" fill="#F7CAC9" />
           </svg>
         </span>
         <span>DevFlow</span>
